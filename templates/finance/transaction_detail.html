@@ -1,0 +1,172 @@
+{% extends 'base.html' %}
+{% load static humanize %}
+
+{% block title %}Transaction #{{ tx.pk }} - Rental CRM{% endblock %}
+
+{% block content %}
+<div class="main-content">
+    <nav aria-label="breadcrumb" class="mb-4">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="{% url 'finance:transaction_list' %}">Income & Expenses</a></li>
+            <li class="breadcrumb-item active">Transaction #{{ tx.pk }}</li>
+        </ol>
+    </nav>
+
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
+        <div>
+            <div class="d-flex align-items-center gap-2 mb-1">
+                <h1 class="page-title mb-0">{{ tx.get_category_display }}</h1>
+                {% if tx.is_void %}
+                    <span class="badge bg-secondary fs-6">VOIDED</span>
+                {% elif tx.transaction_type == 'income' %}
+                    <span class="badge bg-success-subtle text-success border border-success-subtle fs-6">Operating Income</span>
+                {% elif tx.transaction_type == 'expense' %}
+                    <span class="badge bg-danger-subtle text-danger border border-danger-subtle fs-6">Expense</span>
+                {% else %}
+                    <span class="badge bg-warning-subtle text-warning border border-warning-subtle fs-6">Security Deposit Liability</span>
+                {% endif %}
+            </div>
+            <p class="text-muted mb-0">
+                Transaction #{{ tx.pk }} &bull; Date: <strong>{{ tx.transaction_date|date:"d M Y" }}</strong>
+            </p>
+        </div>
+        <div class="d-flex gap-2">
+            {% if not tx.is_void %}
+            <a href="{% url 'finance:transaction_void' tx.pk %}" class="btn btn-outline-danger">
+                <i class="bi bi-slash-circle me-1"></i>Void Transaction
+            </a>
+            {% endif %}
+            <a href="{% url 'finance:transaction_list' %}" class="btn btn-outline-secondary">
+                <i class="bi bi-arrow-left me-1"></i>Back to Ledger
+            </a>
+        </div>
+    </div>
+
+    {% if tx.is_void %}
+    <div class="alert alert-danger border-0 shadow-sm mb-4" role="alert">
+        <h6 class="alert-heading fw-bold mb-1"><i class="bi bi-slash-circle me-1"></i>This Transaction Was Voided</h6>
+        <p class="mb-1"><strong>Reason:</strong> {{ tx.void_reason }}</p>
+        <small class="text-muted">
+            Voided on {{ tx.voided_at|date:"d M Y H:i" }} by {{ tx.voided_by.username|default:"Owner" }}.
+            This entry is excluded from all balances and preserved permanently for auditing.
+        </small>
+    </div>
+    {% endif %}
+
+    <div class="row g-4">
+        <div class="col-12 col-lg-8">
+            <div class="card border-0 shadow-sm mb-4">
+                <div class="card-header bg-white py-3">
+                    <h5 class="card-title mb-0"><i class="bi bi-receipt me-2"></i>Transaction Details</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row g-3">
+                        <div class="col-12 col-sm-6">
+                            <div class="text-muted small text-uppercase fw-semibold">Amount</div>
+                            <div class="fs-2 fw-bold {% if tx.is_void %}text-muted text-decoration-line-through{% elif tx.transaction_type == 'income' %}text-success{% elif tx.transaction_type == 'expense' %}text-danger{% else %}text-dark{% endif %}">
+                                ₹{{ tx.amount|intcomma }}
+                            </div>
+                        </div>
+                        <div class="col-12 col-sm-6">
+                            <div class="text-muted small text-uppercase fw-semibold">Accounting Classification</div>
+                            <div class="fs-5 fw-semibold">{{ tx.get_transaction_type_display }}</div>
+                            <div class="small text-muted">Category: {{ tx.get_category_display }}</div>
+                        </div>
+                        <div class="col-12 col-sm-6">
+                            <div class="text-muted small text-uppercase fw-semibold">Transaction Date</div>
+                            <div class="fw-semibold">{{ tx.transaction_date|date:"d F Y" }}</div>
+                        </div>
+                        <div class="col-12 col-sm-6">
+                            <div class="text-muted small text-uppercase fw-semibold">Payment Method</div>
+                            <div class="fw-semibold">{{ tx.get_payment_method_display }}</div>
+                        </div>
+                        <div class="col-12 col-sm-6">
+                            <div class="text-muted small text-uppercase fw-semibold">Related Shop</div>
+                            <div>
+                                {% if tx.shop %}
+                                <a href="{% url 'rentals:shop_detail' tx.shop.pk %}" class="fw-semibold text-decoration-none">
+                                    <i class="bi bi-shop me-1"></i>{{ tx.shop.name_or_number }}
+                                </a>
+                                {% else %}
+                                <span class="text-muted">General / Not shop-specific</span>
+                                {% endif %}
+                            </div>
+                        </div>
+                        <div class="col-12 col-sm-6">
+                            <div class="text-muted small text-uppercase fw-semibold">Reference / Txn Number</div>
+                            <div class="fw-semibold">{{ tx.reference_number|default:"—" }}</div>
+                        </div>
+                        <div class="col-12 col-sm-6">
+                            <div class="text-muted small text-uppercase fw-semibold">Source Record Reference</div>
+                            <div class="fw-semibold">{{ tx.source_reference|default:"—" }}</div>
+                        </div>
+                        <div class="col-12">
+                            <div class="text-muted small text-uppercase fw-semibold">Description</div>
+                            <div class="p-3 bg-light rounded border mt-1">
+                                {{ tx.description|default:"No description provided."|linebreaksbr }}
+                            </div>
+                        </div>
+
+                        {% if tx.rent_payment %}
+                        <div class="col-12">
+                            <div class="alert alert-info mb-0 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                                <div>
+                                    <i class="bi bi-link-45deg me-1"></i>
+                                    <strong>Linked Rent Payment:</strong> Automatically synced from Rent Management
+                                    ({{ tx.rent_payment.rent_charge.billing_month|date:"F Y" }}).
+                                </div>
+                                <a href="{% url 'rentals:rent_charge_detail' tx.rent_payment.rent_charge_id %}" class="btn btn-sm btn-outline-primary">
+                                    View Rent Charge
+                                </a>
+                            </div>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-lg-4">
+            <!-- Receipt Attachment Card -->
+            <div class="card border-0 shadow-sm mb-4">
+                <div class="card-header bg-white py-3">
+                    <h5 class="card-title mb-0"><i class="bi bi-paperclip me-2"></i>Receipt Attachment</h5>
+                </div>
+                <div class="card-body">
+                    {% if tx.receipt %}
+                    <p class="small text-muted mb-2">Attached file:</p>
+                    <a href="{{ tx.receipt.url }}" target="_blank" rel="noopener" class="btn btn-outline-primary w-100">
+                        <i class="bi bi-file-earmark-arrow-down me-1"></i>View / Download Receipt
+                    </a>
+                    {% else %}
+                    <p class="text-muted small mb-0">No receipt uploaded for this transaction.</p>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Audit Metadata Card -->
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-white py-3">
+                    <h5 class="card-title mb-0"><i class="bi bi-shield-check me-2"></i>Audit Trail</h5>
+                </div>
+                <div class="card-body">
+                    <ul class="list-unstyled small mb-0">
+                        <li class="mb-2">
+                            <span class="text-muted">Created By:</span>
+                            <strong class="ms-1">{{ tx.created_by.get_full_name|default:tx.created_by.username|default:"System" }}</strong>
+                        </li>
+                        <li class="mb-2">
+                            <span class="text-muted">Created Timestamp:</span>
+                            <strong class="ms-1">{{ tx.created_at|date:"d M Y H:i:s" }}</strong>
+                        </li>
+                        <li>
+                            <span class="text-muted">Immutability:</span>
+                            <span class="badge bg-light text-dark border ms-1">Permanent Record</span>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

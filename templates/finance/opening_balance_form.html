@@ -1,0 +1,101 @@
+{% extends 'base.html' %}
+{% load static humanize %}
+
+{% block title %}Opening Balance - Rental CRM{% endblock %}
+
+{% block content %}
+<div class="main-content">
+    <div class="row justify-content-center">
+        <div class="col-12 col-md-8 col-lg-6">
+            <nav aria-label="breadcrumb" class="mb-4">
+                <ol class="breadcrumb">
+                    <li class="breadcrumb-item"><a href="{% url 'finance:transaction_list' %}">Income & Expenses</a></li>
+                    <li class="breadcrumb-item active">Opening Balance</li>
+                </ol>
+            </nav>
+
+            <div class="card border-0 shadow-sm border-top border-4 border-primary">
+                <div class="card-header bg-white py-3">
+                    <h5 class="card-title mb-1">
+                        <i class="bi bi-bank me-2 text-primary"></i>Set Ledger Opening Balance
+                    </h5>
+                    <p class="text-muted small mb-0">Track initial capital / cash in bank separately from ordinary revenue.</p>
+                </div>
+                <div class="card-body p-4">
+                    <div class="alert alert-info small mb-4" role="alert">
+                        <div class="d-flex align-items-start">
+                            <i class="bi bi-info-circle-fill fs-5 me-2 mt-1"></i>
+                            <div>
+                                <strong>Formula in use:</strong><br>
+                                <code>Available Balance = Opening Balance + Actual Income Received &minus; Actual Expenses Paid</code>
+                                <br>
+                                Setting this opening balance establishes the starting benchmark for all cash flow calculations.
+                            </div>
+                        </div>
+                    </div>
+
+                    {% if current_ob %}
+                    <div class="p-3 bg-light rounded-3 mb-4 border">
+                        <div class="small text-muted text-uppercase fw-semibold mb-1">Current Active Opening Balance</div>
+                        <div class="fs-4 fw-bold text-primary">₹{{ current_ob.amount|intcomma }}</div>
+                        <div class="small text-muted">
+                            Effective as of: <strong>{{ current_ob.as_of_date|date:"d M Y" }}</strong>
+                            {% if current_ob.notes %}&bull; <em>{{ current_ob.notes }}</em>{% endif %}
+                        </div>
+                    </div>
+                    {% endif %}
+
+                    <form method="post" novalidate>
+                        {% csrf_token %}
+
+                        {% if form.non_field_errors %}
+                        <div class="alert alert-danger">
+                            {% for error in form.non_field_errors %}
+                            <div>{{ error }}</div>
+                            {% endfor %}
+                        </div>
+                        {% endif %}
+
+                        <div class="mb-3">
+                            <label for="{{ form.amount.id_for_label }}" class="form-label fw-semibold">
+                                {{ form.amount.label }} <span class="text-danger">*</span>
+                            </label>
+                            {{ form.amount }}
+                            {% if form.amount.errors %}
+                            <div class="text-danger small mt-1">{{ form.amount.errors.0 }}</div>
+                            {% endif %}
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="{{ form.as_of_date.id_for_label }}" class="form-label fw-semibold">
+                                {{ form.as_of_date.label }} <span class="text-danger">*</span>
+                            </label>
+                            {{ form.as_of_date }}
+                            {% if form.as_of_date.errors %}
+                            <div class="text-danger small mt-1">{{ form.as_of_date.errors.0 }}</div>
+                            {% endif %}
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="{{ form.notes.id_for_label }}" class="form-label fw-semibold">
+                                {{ form.notes.label }}
+                            </label>
+                            {{ form.notes }}
+                            {% if form.notes.errors %}
+                            <div class="text-danger small mt-1">{{ form.notes.errors.0 }}</div>
+                            {% endif %}
+                        </div>
+
+                        <div class="d-flex justify-content-end gap-2 mt-4">
+                            <a href="{% url 'finance:transaction_list' %}" class="btn btn-light">Cancel</a>
+                            <button type="submit" class="btn btn-primary">
+                                <i class="bi bi-check2-circle me-1"></i>Save Opening Balance
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

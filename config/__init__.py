@@ -1,0 +1,3 @@
+"""
+Rental CRM - Configuration package.
+"""

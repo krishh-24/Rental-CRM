@@ -1,0 +1,207 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}{{ tenant.full_name }} - Rental CRM{% endblock %}
+
+{% block content %}
+<div class="main-content">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
+        <div>
+            <div class="d-flex align-items-center gap-2 mb-1">
+                <a href="{% url 'rentals:tenant_list' %}" class="btn btn-outline-secondary btn-sm">
+                    <i class="bi bi-arrow-left"></i>
+                </a>
+                <h1 class="page-title mb-0">
+                    <i class="bi bi-person me-2"></i>{{ tenant.full_name }}
+                </h1>
+                {% if tenant.is_archived %}
+                    <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle ms-2">
+                        <i class="bi bi-archive me-1"></i>Archived
+                    </span>
+                {% else %}
+                    <span class="badge bg-success-subtle text-success border border-success-subtle ms-2">
+                        <i class="bi bi-check-circle me-1"></i>Active Tenant
+                    </span>
+                {% endif %}
+            </div>
+            <p class="text-muted mb-0">Tenant contact information, identification, and lease records</p>
+        </div>
+
+        <div class="d-flex gap-2">
+            <a href="{% url 'rentals:tenant_update' tenant.pk %}" class="btn btn-outline-primary">
+                <i class="bi bi-pencil me-1"></i>Edit Tenant
+            </a>
+
+            <form method="post" action="{% url 'rentals:tenant_archive_toggle' tenant.pk %}" onsubmit="return confirm('{% if tenant.is_archived %}Unarchive this tenant?{% else %}Archive this tenant? All historical leases and data will be safely preserved.{% endif %}');">
+                {% csrf_token %}
+                {% if tenant.is_archived %}
+                    <button type="submit" class="btn btn-outline-success">
+                        <i class="bi bi-arrow-counterclockwise me-1"></i>Unarchive Tenant
+                    </button>
+                {% else %}
+                    <button type="submit" class="btn btn-outline-secondary">
+                        <i class="bi bi-archive me-1"></i>Archive Tenant
+                    </button>
+                {% endif %}
+            </form>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <!-- Profile Card -->
+        <div class="col-12 col-lg-5">
+            <div class="card border-0 shadow-sm mb-4">
+                <div class="card-header bg-white py-3">
+                    <h5 class="mb-0 fw-bold"><i class="bi bi-person-lines-fill me-2 text-primary"></i>Contact & Details</h5>
+                </div>
+                <div class="card-body">
+                    <ul class="list-group list-group-flush">
+                        <li class="list-group-item d-flex justify-content-between px-0 py-2">
+                            <span class="text-muted">Phone Number</span>
+                            <a href="tel:{{ tenant.phone }}" class="fw-semibold text-decoration-none">
+                                {{ tenant.phone }}
+                            </a>
+                        </li>
+                        <li class="list-group-item d-flex justify-content-between px-0 py-2">
+                            <span class="text-muted">Email</span>
+                            {% if tenant.email %}
+                                <a href="mailto:{{ tenant.email }}" class="text-decoration-none">{{ tenant.email }}</a>
+                            {% else %}
+                                <span class="text-muted">— None —</span>
+                            {% endif %}
+                        </li>
+                        <li class="list-group-item px-0 py-2">
+                            <span class="text-muted d-block mb-1">Identification Details</span>
+                            <div class="fw-medium">{{ tenant.identification_details|default:"— Not provided —" }}</div>
+                        </li>
+                        <li class="list-group-item px-0 py-2">
+                            <span class="text-muted d-block mb-1">Address</span>
+                            <div>{{ tenant.address|default:"— Not provided —"|linebreaksbr }}</div>
+                        </li>
+                        {% if tenant.notes %}
+                        <li class="list-group-item px-0 py-2">
+                            <span class="text-muted d-block mb-1">Notes</span>
+                            <div class="bg-light p-2 rounded small">{{ tenant.notes|linebreaksbr }}</div>
+                        </li>
+                        {% endif %}
+                        <li class="list-group-item d-flex justify-content-between px-0 py-2 small text-muted">
+                            <span>Registered On</span>
+                            <span>{{ tenant.created_at|date:"d M Y" }}</span>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <!-- Current Shop & Lease History -->
+        <div class="col-12 col-lg-7">
+            <!-- Current Lease -->
+            <div class="card border-0 shadow-sm mb-4">
+                <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0 fw-bold"><i class="bi bi-shop me-2 text-primary"></i>Current Shop Occupancy</h5>
+                    {% if active_lease %}
+                        <a href="{% url 'rentals:lease_detail' active_lease.pk %}" class="btn btn-sm btn-outline-secondary">
+                            View Lease
+                        </a>
+                    {% endif %}
+                </div>
+                <div class="card-body">
+                    {% if active_lease %}
+                        <div class="d-flex align-items-center mb-3">
+                            <div class="stat-icon bg-primary-light text-primary p-3 rounded-circle me-3">
+                                <i class="bi bi-shop fs-3"></i>
+                            </div>
+                            <div>
+                                <h5 class="mb-1">
+                                    <a href="{% url 'rentals:shop_detail' active_lease.shop.pk %}" class="text-decoration-none fw-bold">
+                                        {{ active_lease.shop.name_or_number }}
+                                    </a>
+                                </h5>
+                                <div class="text-muted small">
+                                    {{ active_lease.shop.address|default:"Commercial shop" }}
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row g-2 bg-light p-3 rounded-3">
+                            <div class="col-6 col-md-3">
+                                <span class="text-muted small d-block">Monthly Rent</span>
+                                <span class="fw-bold">₹{{ active_lease.monthly_rent|floatformat:2 }}</span>
+                            </div>
+                            <div class="col-6 col-md-3">
+                                <span class="text-muted small d-block">Security Deposit</span>
+                                <span class="fw-bold">₹{{ active_lease.security_deposit|floatformat:2 }}</span>
+                            </div>
+                            <div class="col-6 col-md-3">
+                                <span class="text-muted small d-block">Start Date</span>
+                                <span class="fw-semibold">{{ active_lease.start_date|date:"d M Y" }}</span>
+                            </div>
+                            <div class="col-6 col-md-3">
+                                <span class="text-muted small d-block">Rent Due Day</span>
+                                <span class="fw-semibold">{{ active_lease.rent_due_day }}th</span>
+                            </div>
+                        </div>
+                    {% else %}
+                        <div class="text-center py-4 text-muted">
+                            <i class="bi bi-building-slash fs-1 text-muted mb-2 d-block opacity-50"></i>
+                            <h6 class="fw-bold">No Active Lease</h6>
+                            <p class="small text-muted mb-0">This tenant is not currently leasing any shop.</p>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Lease History -->
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-white py-3">
+                    <h5 class="mb-0 fw-bold"><i class="bi bi-clock-history me-2 text-primary"></i>All Leases (Past & Present)</h5>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th class="ps-3">Shop</th>
+                                <th>Period</th>
+                                <th>Rent</th>
+                                <th>Status</th>
+                                <th class="text-end pe-3">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for lease in lease_history %}
+                            <tr>
+                                <td class="ps-3">
+                                    <a href="{% url 'rentals:shop_detail' lease.shop.pk %}" class="fw-semibold text-decoration-none">
+                                        {{ lease.shop.name_or_number }}
+                                    </a>
+                                </td>
+                                <td class="small">
+                                    {{ lease.start_date|date:"d M Y" }} — {{ lease.end_date|date:"d M Y"|default:"Ongoing" }}
+                                </td>
+                                <td class="fw-semibold">₹{{ lease.monthly_rent|floatformat:2 }}</td>
+                                <td>
+                                    <span class="badge {% if lease.status == 'active' %}bg-success{% elif lease.status == 'terminated' %}bg-secondary{% else %}bg-info{% endif %}">
+                                        {{ lease.get_status_display }}
+                                    </span>
+                                </td>
+                                <td class="text-end pe-3">
+                                    <a href="{% url 'rentals:lease_detail' lease.pk %}" class="btn btn-sm btn-outline-secondary">
+                                        <i class="bi bi-eye"></i>
+                                    </a>
+                                </td>
+                            </tr>
+                            {% empty %}
+                            <tr>
+                                <td colspan="5" class="text-center py-4 text-muted small">
+                                    No lease history records found for this tenant.
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,188 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Family Members - Rental CRM{% endblock %}
+
+{% block content %}
+<div class="main-content">
+    <div class="page-header d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
+        <div>
+            <h1 class="page-title">
+                <i class="bi bi-people me-2"></i>Family Members
+            </h1>
+            <p class="page-subtitle">Manage family member accounts with business access</p>
+        </div>
+        <a href="{% url 'core:user_create' %}" class="btn btn-primary">
+            <i class="bi bi-person-plus me-2"></i>Add Family Member
+        </a>
+    </div>
+
+    <!-- Stats Cards -->
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-md-3">
+            <div class="stat-card">
+                <div class="d-flex align-items-center">
+                    <div class="stat-icon bg-primary-light text-primary me-3">
+                        <i class="bi bi-people"></i>
+                    </div>
+                    <div>
+                        <div class="stat-value">{{ total_family_members }}</div>
+                        <div class="stat-label">Total Members</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="stat-card">
+                <div class="d-flex align-items-center">
+                    <div class="stat-icon bg-success-light text-success me-3">
+                        <i class="bi bi-check-circle"></i>
+                    </div>
+                    <div>
+                        <div class="stat-value">{{ active_family_members }}</div>
+                        <div class="stat-label">Active</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="stat-card">
+                <div class="d-flex align-items-center">
+                    <div class="stat-icon bg-warning-light text-warning me-3">
+                        <i class="bi bi-x-circle"></i>
+                    </div>
+                    <div>
+                        <div class="stat-value">{{ total_family_members|add:"-"|add:active_family_members }}</div>
+                        <div class="stat-label">Inactive</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Users Table -->
+    <div class="card">
+        <div class="card-header">
+            <h5 class="mb-0">Family Member Accounts</h5>
+        </div>
+        <div class="card-body p-0">
+            {% if users %}
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0">
+                        <thead>
+                            <tr>
+                                <th>Name</th>
+                                <th>Email</th>
+                                <th>Phone</th>
+                                <th>Status</th>
+                                <th>Joined</th>
+                                <th class="text-end">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for member in users %}
+                            <tr>
+                                <td>
+                                    <div class="d-flex align-items-center">
+                                        <div class="avatar-circle bg-primary-light text-primary me-3">
+                                            {{ member.first_name|first|upper }}{{ member.last_name|first|upper }}
+                                        </div>
+                                        <div>
+                                            <div class="fw-medium">{{ member.get_full_name }}</div>
+                                            <small class="text-muted">@{{ member.username }}</small>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td>{{ member.email }}</td>
+                                <td>{{ member.phone|default:"—" }}</td>
+                                <td>
+                                    {% if member.is_active %}
+                                        <span class="badge badge-bg-success">
+                                            <i class="bi bi-check me-1"></i>Active
+                                        </span>
+                                    {% else %}
+                                        <span class="badge badge-bg-warning">
+                                            <i class="bi bi-pause me-1"></i>Inactive
+                                        </span>
+                                    {% endif %}
+                                </td>
+                                <td>{{ member.date_joined|date:"M d, Y" }}</td>
+                                <td class="text-end">
+                                    <div class="btn-group btn-group-sm">
+                                        <a href="{% url 'core:user_detail' member.pk %}" class="btn btn-outline-secondary" title="View">
+                                            <i class="bi bi-eye"></i>
+                                        </a>
+                                        <a href="{% url 'core:user_update' member.pk %}" class="btn btn-outline-secondary" title="Edit">
+                                            <i class="bi bi-pencil"></i>
+                                        </a>
+                                        <form method="post" action="{% url 'core:user_toggle_active' member.pk %}" class="d-inline" onsubmit="return confirm('{% if member.is_active %}Deactivate{% else %}Activate{% endif %} this family member?');">
+                                            {% csrf_token %}
+                                            <button type="submit" class="btn btn-outline-{% if member.is_active %}warning{% else %}success{% endif %}" title="{% if member.is_active %}Deactivate{% else %}Activate{% endif %}">
+                                                <i class="bi bi-{% if member.is_active %}pause{% else %}play{% endif %}"></i>
+                                            </button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Pagination -->
+                {% if is_paginated %}
+                <div class="card-footer">
+                    <nav aria-label="Pagination">
+                        <ul class="pagination pagination-sm mb-0 justify-content-center">
+                            {% if page_obj.has_previous %}
+                                <li class="page-item">
+                                    <a class="page-link" href="?page={{ page_obj.previous_page_number }}">Previous</a>
+                                </li>
+                            {% endif %}
+
+                            {% for num in paginator.page_range %}
+                                {% if page_obj.number == num %}
+                                    <li class="page-item active"><span class="page-link">{{ num }}</span></li>
+                                {% elif num > page_obj.number|add:'-3' and num < page_obj.number|add:'3' %}
+                                    <li class="page-item"><a class="page-link" href="?page={{ num }}">{{ num }}</a></li>
+                                {% endif %}
+                            {% endfor %}
+
+                            {% if page_obj.has_next %}
+                                <li class="page-item">
+                                    <a class="page-link" href="?page={{ page_obj.next_page_number }}">Next</a>
+                                </li>
+                            {% endif %}
+                        </ul>
+                    </nav>
+                </div>
+                {% endif %}
+            {% else %}
+                <div class="empty-state py-5">
+                    <i class="bi bi-people"></i>
+                    <h5>No family members yet</h5>
+                    <p class="text-muted">Add your first family member to give them access to the business.</p>
+                    <a href="{% url 'core:user_create' %}" class="btn btn-primary mt-2">
+                        <i class="bi bi-person-plus me-2"></i>Add Family Member
+                    </a>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+{% block extra_css %}
+<style>
+    .avatar-circle {
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 600;
+        font-size: 0.875rem;
+    }
+</style>
+{% endblock %}
+{% endblock %}

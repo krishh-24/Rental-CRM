@@ -1,0 +1,235 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Rent Charge - {{ charge.lease.shop.name_or_number }} ({{ charge.billing_month|date:"M Y" }}) - Rental CRM{% endblock %}
+
+{% block content %}
+<div class="main-content">
+    <!-- Breadcrumb -->
+    <nav aria-label="breadcrumb" class="mb-4">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="{% url 'rentals:rent_charge_list' %}">Rent Charges</a></li>
+            <li class="breadcrumb-item active">{{ charge.lease.shop.name_or_number }} ({{ charge.billing_month|date:"F Y" }})</li>
+        </ol>
+    </nav>
+
+    <!-- Header Section -->
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
+        <div>
+            <div class="d-flex align-items-center gap-2 mb-1">
+                <h1 class="page-title mb-0">
+                    {{ charge.lease.shop.name_or_number }} &bull; {{ charge.billing_month|date:"F Y" }}
+                </h1>
+                {% if charge.status == 'paid' %}
+                    <span class="badge bg-success-light text-success px-3 py-2 rounded-pill fs-6">
+                        <i class="bi bi-check-circle-fill me-1"></i>Paid
+                    </span>
+                {% elif charge.status == 'partially_paid' %}
+                    <span class="badge bg-warning-light text-warning px-3 py-2 rounded-pill fs-6">
+                        <i class="bi bi-pie-chart-fill me-1"></i>Partially Paid
+                    </span>
+                {% elif charge.status == 'overdue' %}
+                    <span class="badge bg-danger-light text-danger px-3 py-2 rounded-pill fs-6">
+                        <i class="bi bi-exclamation-circle-fill me-1"></i>Overdue
+                    </span>
+                {% else %}
+                    <span class="badge bg-secondary-light text-secondary px-3 py-2 rounded-pill fs-6">
+                        <i class="bi bi-hourglass me-1"></i>Pending
+                    </span>
+                {% endif %}
+            </div>
+            <p class="text-muted mb-0">
+                Tenant: <strong>{{ charge.lease.tenant.full_name }}</strong> | Due Date: <strong>{{ charge.due_date|date:"d M Y" }}</strong>
+            </p>
+        </div>
+        <div class="d-flex gap-2">
+            {% if charge.status != 'paid' %}
+            <a href="{% url 'rentals:rent_payment_create' charge.pk %}" class="btn btn-success">
+                <i class="bi bi-plus-circle me-1"></i>Record Payment
+            </a>
+            {% endif %}
+            <a href="{% url 'rentals:rent_charge_list' %}" class="btn btn-outline-secondary">
+                <i class="bi bi-arrow-left me-1"></i>Back to Rent List
+            </a>
+        </div>
+    </div>
+
+    <!-- Financial Cards -->
+    <div class="row g-3 mb-4">
+        <div class="col-12 col-sm-4">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <div class="text-muted small text-uppercase fw-semibold mb-1">Rent Obligation</div>
+                    <div class="fs-3 fw-bold">₹{{ charge.amount_due|floatformat:2 }}</div>
+                    <div class="text-muted small">Agreed monthly rent</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-12 col-sm-4">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <div class="text-muted small text-uppercase fw-semibold mb-1">Total Received</div>
+                    <div class="fs-3 fw-bold text-success">₹{{ charge.amount_paid|floatformat:2 }}</div>
+                    <div class="text-success small"><i class="bi bi-check-circle me-1"></i>Actual received income</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-12 col-sm-4">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <div class="text-muted small text-uppercase fw-semibold mb-1">Pending Amount</div>
+                    <div class="fs-3 fw-bold {% if charge.pending_amount > 0 %}text-danger{% else %}text-muted{% endif %}">
+                        ₹{{ charge.pending_amount|floatformat:2 }}
+                    </div>
+                    <div class="small {% if charge.pending_amount > 0 %}text-danger{% else %}text-muted{% endif %}">
+                        {% if charge.pending_amount > 0 %}Outstanding balance{% else %}Fully settled{% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <!-- Payment Transactions Section -->
+        <div class="col-12 col-lg-8">
+            <div class="card border-0 shadow-sm mb-4">
+                <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                    <h5 class="card-title mb-0">
+                        <i class="bi bi-receipt-cutoff me-2"></i>Payment History & Receipts
+                    </h5>
+                    {% if charge.status != 'paid' %}
+                    <a href="{% url 'rentals:rent_payment_create' charge.pk %}" class="btn btn-sm btn-success">
+                        <i class="bi bi-plus-lg me-1"></i>Add Payment
+                    </a>
+                    {% endif %}
+                </div>
+                <div class="card-body p-0">
+                    {% if payments %}
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Date</th>
+                                    <th>Amount</th>
+                                    <th>Method</th>
+                                    <th>Reference</th>
+                                    <th>Status</th>
+                                    <th class="text-end">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for payment in payments %}
+                                <tr {% if payment.is_void %}class="table-light text-muted opacity-75"{% endif %}>
+                                    <td>
+                                        <div class="fw-semibold">{{ payment.payment_date|date:"d M Y" }}</div>
+                                        <div class="small text-muted">Recorded by {{ payment.recorded_by.username|default:"Owner" }}</div>
+                                    </td>
+                                    <td>
+                                        <span class="fw-bold {% if payment.is_void %}text-decoration-line-through text-muted{% else %}text-success{% endif %}">
+                                            ₹{{ payment.amount|floatformat:2 }}
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <span class="badge bg-light text-dark border">
+                                            {{ payment.get_payment_method_display }}
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <span class="small text-break">{{ payment.reference_number|default:"-" }}</span>
+                                        {% if payment.notes %}
+                                        <div class="small text-muted">{{ payment.notes }}</div>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        {% if payment.is_void %}
+                                        <span class="badge bg-danger-light text-danger">
+                                            <i class="bi bi-slash-circle me-1"></i>Voided
+                                        </span>
+                                        <div class="small text-danger mt-1">
+                                            <em>{{ payment.void_reason }}</em>
+                                        </div>
+                                        {% else %}
+                                        <span class="badge bg-success-light text-success">
+                                            <i class="bi bi-check-circle me-1"></i>Valid
+                                        </span>
+                                        {% endif %}
+                                    </td>
+                                    <td class="text-end">
+                                        {% if not payment.is_void %}
+                                        <a href="{% url 'rentals:rent_payment_void' payment.pk %}" class="btn btn-sm btn-outline-danger" title="Void erroneous record">
+                                            <i class="bi bi-x-circle me-1"></i>Void
+                                        </a>
+                                        {% else %}
+                                        <span class="small text-muted" title="{{ payment.voided_at|date:'d M Y H:i' }} by {{ payment.voided_by.username|default:'Owner' }}">
+                                            Voided on {{ payment.voided_at|date:"d M Y" }}
+                                        </span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% else %}
+                    <div class="text-center py-5">
+                        <div class="mb-2 text-muted">
+                            <i class="bi bi-inbox fs-2"></i>
+                        </div>
+                        <p class="text-muted mb-3">No payments recorded for this charge yet.</p>
+                        <a href="{% url 'rentals:rent_payment_create' charge.pk %}" class="btn btn-sm btn-success">
+                            <i class="bi bi-plus-circle me-1"></i>Record First Payment
+                        </a>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Lease and Tenant Info Section -->
+        <div class="col-12 col-lg-4">
+            <div class="card border-0 shadow-sm mb-4">
+                <div class="card-header bg-white py-3">
+                    <h5 class="card-title mb-0">
+                        <i class="bi bi-file-earmark-text me-2"></i>Lease Details
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <ul class="list-unstyled mb-0">
+                        <li class="mb-3">
+                            <div class="text-muted small text-uppercase fw-semibold">Shop</div>
+                            <div class="fw-semibold">
+                                <a href="{% url 'rentals:shop_detail' charge.lease.shop.pk %}">
+                                    {{ charge.lease.shop.name_or_number }}
+                                </a>
+                            </div>
+                        </li>
+                        <li class="mb-3">
+                            <div class="text-muted small text-uppercase fw-semibold">Tenant</div>
+                            <div class="fw-semibold">
+                                <a href="{% url 'rentals:tenant_detail' charge.lease.tenant.pk %}">
+                                    {{ charge.lease.tenant.full_name }}
+                                </a>
+                            </div>
+                            <div class="small text-muted">
+                                <i class="bi bi-telephone me-1"></i>{{ charge.lease.tenant.phone }}
+                            </div>
+                        </li>
+                        <li class="mb-3">
+                            <div class="text-muted small text-uppercase fw-semibold">Rent Due Day</div>
+                            <div>Day {{ charge.lease.rent_due_day }} of each month</div>
+                        </li>
+                        <li class="mb-3">
+                            <div class="text-muted small text-uppercase fw-semibold">Lease Period</div>
+                            <div>{{ charge.lease.start_date|date:"d M Y" }} &mdash; {{ charge.lease.end_date|date:"d M Y"|default:"Indefinite" }}</div>
+                        </li>
+                        <li>
+                            <div class="text-muted small text-uppercase fw-semibold">Security Deposit</div>
+                            <div>₹{{ charge.lease.security_deposit|floatformat:2 }}</div>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

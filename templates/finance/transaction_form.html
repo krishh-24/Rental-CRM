@@ -1,0 +1,185 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}{{ title }} - Rental CRM{% endblock %}
+
+{% block content %}
+<div class="main-content">
+    <div class="row justify-content-center">
+        <div class="col-12 col-md-10 col-lg-7">
+            <nav aria-label="breadcrumb" class="mb-4">
+                <ol class="breadcrumb">
+                    <li class="breadcrumb-item"><a href="{% url 'finance:transaction_list' %}">Income & Expenses</a></li>
+                    <li class="breadcrumb-item active">{{ title }}</li>
+                </ol>
+            </nav>
+
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-white py-3">
+                    <h5 class="card-title mb-1">
+                        {% if form_mode == 'income' %}
+                        <i class="bi bi-plus-circle text-success me-2"></i>{{ title }}
+                        {% else %}
+                        <i class="bi bi-dash-circle text-danger me-2"></i>{{ title }}
+                        {% endif %}
+                    </h5>
+                    <p class="text-muted small mb-0">{{ subtitle }}</p>
+                </div>
+                <div class="card-body p-4">
+                    {% if form_mode == 'income' %}
+                    <div class="alert alert-info small mb-4" role="alert">
+                        <div class="d-flex align-items-start">
+                            <i class="bi bi-info-circle-fill fs-5 me-2 mt-1"></i>
+                            <div>
+                                <strong>Collecting Monthly Rent?</strong>
+                                Record rent payments in <a href="{% url 'rentals:rent_charge_list' %}" class="alert-link">Rent Management</a>—they automatically sync into this ledger so rent is never recorded twice.
+                                <br>
+                                <strong>Security Deposits:</strong> Refundable deposits are automatically classified as <em>Liabilities</em>, separate from ordinary operating revenue.
+                            </div>
+                        </div>
+                    </div>
+                    {% endif %}
+
+                    <form method="post" enctype="multipart/form-data" id="financialTransactionForm" novalidate>
+                        {% csrf_token %}
+                        {{ form.idempotency_key }}
+
+                        {% if form.non_field_errors %}
+                        <div class="alert alert-danger">
+                            {% for error in form.non_field_errors %}
+                            <div>{{ error }}</div>
+                            {% endfor %}
+                        </div>
+                        {% endif %}
+
+                        {% if form.idempotency_key.errors %}
+                        <div class="alert alert-warning">
+                            {% for error in form.idempotency_key.errors %}
+                            <div><i class="bi bi-exclamation-triangle me-1"></i>{{ error }}</div>
+                            {% endfor %}
+                        </div>
+                        {% endif %}
+
+                        <div class="row g-3">
+                            <div class="col-12 col-md-6">
+                                <label for="{{ form.category.id_for_label }}" class="form-label fw-semibold">
+                                    {{ form.category.label }} <span class="text-danger">*</span>
+                                </label>
+                                {{ form.category }}
+                                {% if form.category.errors %}
+                                <div class="text-danger small mt-1">{{ form.category.errors.0 }}</div>
+                                {% endif %}
+                            </div>
+
+                            <div class="col-12 col-md-6">
+                                <label for="{{ form.amount.id_for_label }}" class="form-label fw-semibold">
+                                    {{ form.amount.label }} <span class="text-danger">*</span>
+                                </label>
+                                {{ form.amount }}
+                                {% if form.amount.errors %}
+                                <div class="text-danger small mt-1">{{ form.amount.errors.0 }}</div>
+                                {% endif %}
+                            </div>
+
+                            <div class="col-12 col-md-6">
+                                <label for="{{ form.transaction_date.id_for_label }}" class="form-label fw-semibold">
+                                    {{ form.transaction_date.label }} <span class="text-danger">*</span>
+                                </label>
+                                {{ form.transaction_date }}
+                                {% if form.transaction_date.errors %}
+                                <div class="text-danger small mt-1">{{ form.transaction_date.errors.0 }}</div>
+                                {% endif %}
+                            </div>
+
+                            <div class="col-12 col-md-6">
+                                <label for="{{ form.payment_method.id_for_label }}" class="form-label fw-semibold">
+                                    {{ form.payment_method.label }} <span class="text-danger">*</span>
+                                </label>
+                                {{ form.payment_method }}
+                                {% if form.payment_method.errors %}
+                                <div class="text-danger small mt-1">{{ form.payment_method.errors.0 }}</div>
+                                {% endif %}
+                            </div>
+
+                            <div class="col-12 col-md-6">
+                                <label for="{{ form.shop.id_for_label }}" class="form-label fw-semibold">
+                                    {{ form.shop.label }}
+                                </label>
+                                {{ form.shop }}
+                                <div class="form-text">Optional. Leave blank for general property/business entries.</div>
+                                {% if form.shop.errors %}
+                                <div class="text-danger small mt-1">{{ form.shop.errors.0 }}</div>
+                                {% endif %}
+                            </div>
+
+                            <div class="col-12 col-md-6">
+                                <label for="{{ form.reference_number.id_for_label }}" class="form-label fw-semibold">
+                                    {{ form.reference_number.label }}
+                                </label>
+                                {{ form.reference_number }}
+                                {% if form.reference_number.errors %}
+                                <div class="text-danger small mt-1">{{ form.reference_number.errors.0 }}</div>
+                                {% endif %}
+                            </div>
+
+                            <div class="col-12 col-md-6">
+                                <label for="{{ form.source_reference.id_for_label }}" class="form-label fw-semibold">
+                                    {{ form.source_reference.label }}
+                                </label>
+                                {{ form.source_reference }}
+                                <div class="form-text">e.g. Contract #, Invoice #, Lease ref.</div>
+                                {% if form.source_reference.errors %}
+                                <div class="text-danger small mt-1">{{ form.source_reference.errors.0 }}</div>
+                                {% endif %}
+                            </div>
+
+                            <div class="col-12">
+                                <label for="{{ form.description.id_for_label }}" class="form-label fw-semibold">
+                                    {{ form.description.label }}
+                                </label>
+                                {{ form.description }}
+                                {% if form.description.errors %}
+                                <div class="text-danger small mt-1">{{ form.description.errors.0 }}</div>
+                                {% endif %}
+                            </div>
+
+                            <div class="col-12">
+                                <label for="{{ form.receipt.id_for_label }}" class="form-label fw-semibold">
+                                    {{ form.receipt.label }}
+                                </label>
+                                {{ form.receipt }}
+                                <div class="form-text">{{ form.receipt.help_text }} (Max 5 MB)</div>
+                                {% if form.receipt.errors %}
+                                <div class="text-danger small mt-1">{{ form.receipt.errors.0 }}</div>
+                                {% endif %}
+                            </div>
+                        </div>
+
+                        <div class="d-flex justify-content-end gap-2 mt-4">
+                            <a href="{% url 'finance:transaction_list' %}" class="btn btn-light">Cancel</a>
+                            <button type="submit" class="btn {{ submit_btn_class }}" id="submitTransactionBtn">
+                                <i class="bi bi-check2-circle me-1"></i>{{ submit_text }}
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const form = document.getElementById('financialTransactionForm');
+    const btn = document.getElementById('submitTransactionBtn');
+    if (form && btn) {
+        form.addEventListener('submit', function() {
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Saving...';
+        });
+    }
+});
+</script>
+{% endblock %}

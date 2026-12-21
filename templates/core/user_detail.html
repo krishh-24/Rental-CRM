@@ -1,0 +1,248 @@
+{% extends 'base.html' %}
+{% load static core_tags %}
+
+{% block title %}{{ family_member.get_full_name }} - Rental CRM{% endblock %}
+
+{% block content %}
+<div class="main-content">
+    <div class="page-header mb-4">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+            <div>
+                <h1 class="page-title">
+                    <i class="bi bi-person me-2"></i>{{ family_member.get_full_name }}
+                </h1>
+                <p class="page-subtitle">Family member details and account information</p>
+            </div>
+            <div class="d-flex gap-2">
+                <a href="{% url 'core:user_update' family_member.pk %}" class="btn btn-outline-primary">
+                    <i class="bi bi-pencil me-2"></i>Edit
+                </a>
+                <a href="{% url 'core:user_list' %}" class="btn btn-outline-secondary">
+                    <i class="bi bi-arrow-left me-2"></i>Back to List
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <!-- Profile Card -->
+        <div class="col-12 col-lg-4">
+            <div class="card h-100">
+                <div class="card-body text-center py-4">
+                    <div class="avatar-circle-lg bg-primary-light text-primary mx-auto mb-3">
+                        {{ family_member.first_name|first|upper }}{{ family_member.last_name|first|upper }}
+                    </div>
+                    <h4 class="mb-1">{{ family_member.get_full_name }}</h4>
+                    <p class="text-muted mb-1">@{{ family_member.username }}</p>
+
+                    <div class="d-flex justify-content-center gap-2 mt-3">
+                        {% if family_member.is_active %}
+                            <span class="badge badge-bg-success px-3 py-2">
+                                <i class="bi bi-check-circle me-1"></i>Active
+                            </span>
+                        {% else %}
+                            <span class="badge badge-bg-warning px-3 py-2">
+                                <i class="bi bi-pause-circle me-1"></i>Inactive
+                            </span>
+                        {% endif %}
+                    </div>
+
+                    <div class="mt-3">
+                        <span class="badge bg-primary px-3 py-2">
+                            <i class="bi bi-people me-1"></i>Family Member
+                        </span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Details Card -->
+        <div class="col-12 col-lg-8">
+            <div class="card h-100">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="bi bi-info-circle me-2"></i>Account Details</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label text-muted small">Email</label>
+                            <p class="mb-0">{{ family_member.email }}</p>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label text-muted small">Phone</label>
+                            <p class="mb-0">{{ family_member.phone|default:"—" }}</p>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label text-muted small">Username</label>
+                            <p class="mb-0">@{{ family_member.username }}</p>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label text-muted small">Created By</label>
+                            <p class="mb-0">{{ family_member.created_by.get_full_name|default:family_member.created_by.username }}</p>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label text-muted small">Date Joined</label>
+                            <p class="mb-0">{{ family_member.date_joined|date:"M d, Y H:i" }}</p>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label text-muted small">Last Login</label>
+                            <p class="mb-0">{{ family_member.last_login|date:"M d, Y H:i"|default:"Never" }}</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Permissions Card -->
+        <div class="col-12 col-lg-4">
+            <div class="card h-100">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="bi bi-shield-check me-2"></i>Permissions</h5>
+                </div>
+                <div class="card-body">
+                    <div class="permission-list">
+                        {% for key, value in permissions.items %}
+                        <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
+                            <span class="text-capitalize">{{ key|replace:"_, " }}</span>
+                            {% if value %}
+                                <i class="bi bi-check-circle-fill text-success"></i>
+                            {% else %}
+                                <i class="bi bi-x-circle text-muted"></i>
+                            {% endif %}
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Activity Card -->
+        <div class="col-12 col-lg-8">
+            <div class="card h-100">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="bi bi-clock-history me-2"></i>Account Activity</h5>
+                </div>
+                <div class="card-body">
+                    <div class="timeline">
+                        <div class="timeline-item">
+                            <div class="timeline-marker bg-primary"></div>
+                            <div class="timeline-content ms-3">
+                                <h6 class="mb-1">Account Created</h6>
+                                <p class="text-muted small mb-0">Created by {{ family_member.created_by.get_full_name|default:family_member.created_by.username }} on {{ family_member.date_joined|date:"M d, Y H:i" }}</p>
+                            </div>
+                        </div>
+
+                        {% if family_member.last_login %}
+                        <div class="timeline-item">
+                            <div class="timeline-marker bg-success"></div>
+                            <div class="timeline-content ms-3">
+                                <h6 class="mb-1">Last Login</h6>
+                                <p class="text-muted small mb-0">{{ family_member.last_login|date:"M d, Y H:i" }}</p>
+                            </div>
+                        </div>
+                        {% endif %}
+
+                        <div class="timeline-item">
+                            <div class="timeline-marker bg-info"></div>
+                            <div class="timeline-content ms-3">
+                                <h6 class="mb-1">Current Status</h6>
+                                <p class="text-muted small mb-0">
+                                    {% if family_member.is_active %}
+                                        Active - Can access the system
+                                    {% else %}
+                                        Inactive - Access suspended
+                                    {% endif %}
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Actions Card -->
+        <div class="col-12 col-lg-4">
+            <div class="card h-100">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="bi bi-gear me-2"></i>Actions</h5>
+                </div>
+                <div class="card-body">
+                    <div class="d-grid gap-2">
+                        <a href="{% url 'core:user_update' family_member.pk %}" class="btn btn-outline-primary">
+                            <i class="bi bi-pencil me-2"></i>Edit Details
+                        </a>
+
+                        <form method="post" action="{% url 'core:user_toggle_active' family_member.pk %}" class="d-inline">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-outline-{% if family_member.is_active %}warning{% else %}success{% endif %} w-100"
+                                    onclick="return confirm('{% if family_member.is_active %}Deactivate{% else %}Activate{% endif %} {{ family_member.get_full_name }}?');">
+                                <i class="bi bi-{% if family_member.is_active %}pause{% else %}play{% endif %} me-2"></i>
+                                {% if family_member.is_active %}Deactivate{% else %}Activate{% endif %}
+                            </button>
+                        </form>
+
+                        <a href="{% url 'admin:core_user_change' family_member.pk %}" class="btn btn-outline-secondary" target="_blank">
+                            <i class="bi bi-box-arrow-up-right me-2"></i>View in Admin
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% block extra_css %}
+<style>
+    .avatar-circle-lg {
+        width: 80px;
+        height: 80px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 700;
+        font-size: 2rem;
+    }
+
+    .timeline {
+        position: relative;
+        padding-left: 1.5rem;
+    }
+
+    .timeline::before {
+        content: '';
+        position: absolute;
+        left: 7px;
+        top: 0;
+        bottom: 0;
+        width: 2px;
+        background: var(--color-gray-200);
+    }
+
+    .timeline-item {
+        position: relative;
+        padding-bottom: 1.5rem;
+    }
+
+    .timeline-item:last-child {
+        padding-bottom: 0;
+    }
+
+    .timeline-marker {
+        position: absolute;
+        left: -1.5rem;
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        border: 3px solid white;
+        box-shadow: 0 0 0 2px var(--color-gray-200);
+    }
+
+    .timeline-content h6 {
+        font-size: 0.875rem;
+        font-weight: 600;
+        color: var(--color-gray-900);
+    }
+</style>
+{% endblock %}
+{% endblock %}

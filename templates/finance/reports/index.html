@@ -1,0 +1,112 @@
+{% extends 'base.html' %}
+{% load static humanize %}
+
+{% block title %}Financial Reports - Rental CRM{% endblock %}
+
+{% block extra_css %}
+<style>
+    .report-card {
+        background: white;
+        border-radius: var(--radius-lg, 12px);
+        border: 1px solid var(--color-gray-200, #e2e8f0);
+        box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+        transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+    }
+    .report-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 8px 20px rgba(0,0,0,0.08);
+        border-color: #3b82f6;
+    }
+    .report-icon {
+        width: 48px;
+        height: 48px;
+        border-radius: 10px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.4rem;
+        flex-shrink: 0;
+    }
+    .header-banner {
+        background: linear-gradient(135deg, #1e3a8a 0%, #2563eb 100%);
+        color: white;
+        border-radius: var(--radius-xl, 16px);
+        padding: 1.75rem;
+        margin-bottom: 2rem;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="main-content py-3">
+
+    <!-- Header Banner -->
+    <div class="header-banner shadow-sm">
+        <div class="row align-items-center">
+            <div class="col-md-8">
+                <h1 class="h3 fw-bold mb-1">
+                    <i class="bi bi-file-earmark-bar-graph me-2"></i>Financial &amp; Rental Reports
+                </h1>
+                <p class="mb-0 opacity-75 small">
+                    Generate comprehensive accounting reports, monitor cash flow, evaluate shop occupancy yields, and export to Excel and PDF.
+                </p>
+            </div>
+            <div class="col-md-4 text-md-end mt-3 mt-md-0">
+                <a href="{% url 'dashboard' %}" class="btn btn-light btn-sm fw-semibold shadow-sm">
+                    <i class="bi bi-speedometer2 me-1"></i>Main Dashboard
+                </a>
+                <a href="{% url 'finance:transaction_list' %}" class="btn btn-outline-light btn-sm fw-semibold ms-1">
+                    <i class="bi bi-wallet2 me-1"></i>General Ledger
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Reports Grid (9 Reports) -->
+    <div class="row g-3">
+        {% for report in reports %}
+        <div class="col-12 col-md-6 col-lg-4">
+            <div class="report-card p-4">
+                <div>
+                    <div class="d-flex justify-content-between align-items-start mb-3">
+                        <div class="report-icon bg-{{ report.badge_color }} bg-opacity-10 text-{{ report.badge_color }}">
+                            <i class="bi {{ report.icon }}"></i>
+                        </div>
+                        <span class="badge bg-{{ report.badge_color }} text-white px-2 py-1 small">
+                            {{ report.badge }}
+                        </span>
+                    </div>
+                    <h5 class="fw-bold text-dark mb-2">
+                        <a href="{% url 'finance:financial_report' report.slug %}" class="text-decoration-none text-dark">
+                            {{ report.title }}
+                        </a>
+                    </h5>
+                    <p class="text-muted small mb-4">
+                        {{ report.description }}
+                    </p>
+                </div>
+                <div class="d-flex justify-content-between align-items-center pt-3 border-top border-light">
+                    <div class="d-flex gap-2">
+                        <a href="{% url 'finance:financial_report' report.slug %}?export=excel" class="text-success small fw-semibold text-decoration-none" title="Quick Export Excel">
+                            <i class="bi bi-file-earmark-excel me-1"></i>Excel
+                        </a>
+                        <span class="text-muted">&bull;</span>
+                        <a href="{% url 'finance:financial_report' report.slug %}?export=pdf" class="text-danger small fw-semibold text-decoration-none" title="Quick Export PDF">
+                            <i class="bi bi-file-earmark-pdf me-1"></i>PDF
+                        </a>
+                    </div>
+                    <a href="{% url 'finance:financial_report' report.slug %}" class="btn btn-sm btn-primary px-3">
+                        View Report &rarr;
+                    </a>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+</div>
+{% endblock %}

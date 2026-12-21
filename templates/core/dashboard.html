@@ -1,0 +1,930 @@
+{% extends 'base.html' %}
+{% load static humanize %}
+
+{% block title %}Dashboard - Rental CRM{% endblock %}
+
+{% block extra_css %}
+<style>
+    .stat-card {
+        background: white;
+        border-radius: var(--radius-lg, 12px);
+        padding: 1.25rem;
+        border: 1px solid var(--color-gray-200, #e2e8f0);
+        box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+        transition: transform 0.15s ease, box-shadow 0.15s ease;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+    }
+    .stat-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 6px 16px rgba(0,0,0,0.08);
+    }
+    .stat-icon {
+        width: 48px;
+        height: 48px;
+        border-radius: 10px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.4rem;
+        flex-shrink: 0;
+    }
+    .stat-value {
+        font-size: 1.75rem;
+        font-weight: 700;
+        color: #1e293b;
+        line-height: 1.2;
+    }
+    .stat-label {
+        font-size: 0.8rem;
+        color: #64748b;
+        text-transform: uppercase;
+        font-weight: 600;
+        letter-spacing: 0.05em;
+    }
+    .chart-card {
+        background: white;
+        border-radius: var(--radius-lg, 12px);
+        padding: 1.25rem;
+        border: 1px solid #e2e8f0;
+        box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+        height: 100%;
+    }
+    .chart-container {
+        position: relative;
+        height: 280px;
+        width: 100%;
+    }
+    .section-card {
+        background: white;
+        border-radius: var(--radius-lg, 12px);
+        border: 1px solid #e2e8f0;
+        box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+        overflow: hidden;
+    }
+    .section-card .card-header {
+        background: #f8fafc;
+        border-bottom: 1px solid #e2e8f0;
+        padding: 1rem 1.25rem;
+        font-weight: 600;
+    }
+    .badge-inr {
+        font-family: inherit;
+        font-weight: 600;
+    }
+    .filter-btn-group .btn {
+        font-size: 0.875rem;
+        padding: 0.4rem 0.85rem;
+    }
+    @media (max-width: 767.98px) {
+        .stat-value {
+            font-size: 1.4rem;
+        }
+        .chart-container {
+            height: 230px;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="main-content py-3">
+
+    <!-- Top Header & Filter Controls -->
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+        <div>
+            <h2 class="h3 fw-bold text-dark mb-1">
+                <i class="bi bi-speedometer2 text-primary me-2"></i>Financial Dashboard
+            </h2>
+            <p class="text-muted small mb-0">
+                Live overview of rental operations, cash flow, and financial health.
+                <span class="badge bg-light text-secondary border ms-1">
+                    <i class="bi bi-calendar3 me-1"></i>{{ analytics.filter_start|date:"d M Y" }} &ndash; {{ analytics.filter_end|date:"d M Y" }}
+                </span>
+            </p>
+        </div>
+
+        <!-- Filters: Today, This Month, This Year, Custom -->
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <div class="btn-group filter-btn-group" role="group" aria-label="Dashboard Date Filters">
+                <a href="?period=today" class="btn {% if analytics.period == 'today' %}btn-primary{% else %}btn-outline-secondary{% endif %}">
+                    Today
+                </a>
+                <a href="?period=this_month" class="btn {% if analytics.period == 'this_month' %}btn-primary{% else %}btn-outline-secondary{% endif %}">
+                    This Month
+                </a>
+                <a href="?period=this_year" class="btn {% if analytics.period == 'this_year' %}btn-primary{% else %}btn-outline-secondary{% endif %}">
+                    This Year
+                </a>
+                <button type="button" class="btn {% if analytics.period == 'custom' %}btn-primary{% else %}btn-outline-secondary{% endif %}"
+                        data-bs-toggle="collapse" data-bs-target="#customFilterCollapse" aria-expanded="{% if analytics.period == 'custom' %}true{% else %}false{% endif %}">
+                    <i class="bi bi-sliders me-1"></i>Custom
+                </button>
+            </div>
+
+            <!-- Quick Action Shortcuts -->
+            <div class="dropdown">
+                <button class="btn btn-outline-primary dropdown-toggle btn-sm py-2 px-3" type="button" data-bs-toggle="dropdown">
+                    <i class="bi bi-plus-circle me-1"></i>Quick Actions
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end shadow-sm">
+                    <li><h6 class="dropdown-header">Operations</h6></li>
+                    <li><a class="dropdown-item" href="{% url 'rentals:shop_create' %}"><i class="bi bi-shop me-2 text-primary"></i>Add Shop</a></li>
+                    <li><a class="dropdown-item" href="{% url 'rentals:tenant_create' %}"><i class="bi bi-person-plus me-2 text-info"></i>Add Tenant</a></li>
+                    <li><a class="dropdown-item" href="{% url 'rentals:lease_create' %}"><i class="bi bi-file-earmark-plus me-2 text-success"></i>Create Lease</a></li>
+                    <li><hr class="dropdown-divider"></li>
+                    <li><h6 class="dropdown-header">Financials</h6></li>
+                    <li><a class="dropdown-item" href="{% url 'rentals:rent_charge_list' %}"><i class="bi bi-cash-coin me-2 text-success"></i>Collect Rent</a></li>
+                    <li><a class="dropdown-item" href="{% url 'finance:income_create' %}"><i class="bi bi-arrow-down-circle me-2 text-success"></i>Record Income</a></li>
+                    <li><a class="dropdown-item" href="{% url 'finance:expense_create' %}"><i class="bi bi-arrow-up-circle me-2 text-danger"></i>Record Expense</a></li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <!-- Custom Date Range Form (Collapse) -->
+    <div class="collapse {% if analytics.period == 'custom' %}show{% endif %} mb-4" id="customFilterCollapse">
+        <div class="card card-body bg-light border-0 shadow-sm">
+            <form method="get" class="row g-2 align-items-end">
+                <input type="hidden" name="period" value="custom">
+                <div class="col-12 col-sm-4 col-md-3">
+                    <label class="form-label small fw-semibold text-muted mb-1">From Date</label>
+                    <input type="date" name="date_from" class="form-control form-control-sm" value="{{ date_from|default:analytics.filter_start|date:'Y-m-d' }}" required>
+                </div>
+                <div class="col-12 col-sm-4 col-md-3">
+                    <label class="form-label small fw-semibold text-muted mb-1">To Date</label>
+                    <input type="date" name="date_to" class="form-control form-control-sm" value="{{ date_to|default:analytics.filter_end|date:'Y-m-d' }}" required>
+                </div>
+                <div class="col-12 col-sm-4 col-md-3 d-flex gap-2">
+                    <button type="submit" class="btn btn-sm btn-primary">
+                        <i class="bi bi-filter me-1"></i>Apply Filter
+                    </button>
+                    <a href="?period=this_month" class="btn btn-sm btn-outline-secondary">Reset</a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ================================================================= -->
+    <!-- 6 SUMMARY CARDS -->
+    <!-- ================================================================= -->
+    <div class="row g-3 mb-4">
+        <!-- 1. Total Available Balance -->
+        <div class="col-12 col-sm-6 col-xl-4">
+            <div class="stat-card border-start border-4 border-primary">
+                <div class="d-flex justify-content-between align-items-start mb-2">
+                    <div>
+                        <div class="stat-label text-primary">Available Balance</div>
+                        <div class="stat-value {% if analytics.total_available_balance < 0 %}text-danger{% else %}text-primary{% endif %}">
+                            ₹{{ analytics.total_available_balance|intcomma }}
+                        </div>
+                    </div>
+                    <div class="stat-icon bg-primary bg-opacity-10 text-primary">
+                        <i class="bi bi-wallet2"></i>
+                    </div>
+                </div>
+                <div class="d-flex justify-content-between align-items-center pt-2 border-top border-light">
+                    <small class="text-muted text-truncate" title="Opening Balance + Actual Income - Actual Expenses">
+                        Opening (₹{{ analytics.opening_balance|intcomma }}) &plus; Net Flow
+                    </small>
+                    <a href="{% url 'finance:transaction_list' %}" class="small fw-semibold text-primary text-decoration-none">
+                        Ledger &rarr;
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <!-- 2. Total Income Received This Month -->
+        <div class="col-12 col-sm-6 col-xl-4">
+            <div class="stat-card border-start border-4 border-success">
+                <div class="d-flex justify-content-between align-items-start mb-2">
+                    <div>
+                        <div class="stat-label text-success">Income This Month</div>
+                        <div class="stat-value text-success">
+                            ₹{{ analytics.total_income_this_month|intcomma }}
+                        </div>
+                    </div>
+                    <div class="stat-icon bg-success bg-opacity-10 text-success">
+                        <i class="bi bi-graph-up-arrow"></i>
+                    </div>
+                </div>
+                <div class="d-flex justify-content-between align-items-center pt-2 border-top border-light">
+                    <small class="text-muted">
+                        {% if analytics.period != 'this_month' %}
+                            Filtered: ₹{{ analytics.filtered_income|intcomma }}
+                        {% else %}
+                            Actual cash/bank received
+                        {% endif %}
+                    </small>
+                    <a href="{% url 'finance:transaction_list' %}?type=income" class="small fw-semibold text-success text-decoration-none">
+                        Incomes &rarr;
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <!-- 3. Total Expenses This Month -->
+        <div class="col-12 col-sm-6 col-xl-4">
+            <div class="stat-card border-start border-4 border-danger">
+                <div class="d-flex justify-content-between align-items-start mb-2">
+                    <div>
+                        <div class="stat-label text-danger">Expenses This Month</div>
+                        <div class="stat-value text-danger">
+                            ₹{{ analytics.total_expenses_this_month|intcomma }}
+                        </div>
+                    </div>
+                    <div class="stat-icon bg-danger bg-opacity-10 text-danger">
+                        <i class="bi bi-graph-down-arrow"></i>
+                    </div>
+                </div>
+                <div class="d-flex justify-content-between align-items-center pt-2 border-top border-light">
+                    <small class="text-muted">
+                        {% if analytics.period != 'this_month' %}
+                            Filtered: ₹{{ analytics.filtered_expenses|intcomma }}
+                        {% else %}
+                            Maintenance, taxes &amp; utilities
+                        {% endif %}
+                    </small>
+                    <a href="{% url 'finance:transaction_list' %}?type=expense" class="small fw-semibold text-danger text-decoration-none">
+                        Expenses &rarr;
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <!-- 4. Pending Rent -->
+        <div class="col-12 col-sm-6 col-xl-4">
+            <div class="stat-card border-start border-4 border-warning">
+                <div class="d-flex justify-content-between align-items-start mb-2">
+                    <div>
+                        <div class="stat-label text-warning text-darken">Pending Rent</div>
+                        <div class="stat-value text-warning text-darken">
+                            ₹{{ analytics.pending_rent|intcomma }}
+                        </div>
+                    </div>
+                    <div class="stat-icon bg-warning bg-opacity-10 text-warning">
+                        <i class="bi bi-hourglass-split"></i>
+                    </div>
+                </div>
+                <div class="d-flex justify-content-between align-items-center pt-2 border-top border-light">
+                    <small class="text-muted">Uncollected rent obligations</small>
+                    <a href="{% url 'rentals:rent_charge_list' %}?status=pending" class="small fw-semibold text-warning text-darken text-decoration-none">
+                        Collect &rarr;
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <!-- 5. Total Occupied Shops -->
+        <div class="col-12 col-sm-6 col-xl-4">
+            <div class="stat-card border-start border-4 border-info">
+                <div class="d-flex justify-content-between align-items-start mb-2">
+                    <div>
+                        <div class="stat-label text-info">Occupied Shops</div>
+                        <div class="stat-value text-dark">
+                            {{ analytics.total_occupied_shops }} <span class="text-muted fs-6 fw-normal">/ {{ analytics.total_shops }}</span>
+                        </div>
+                    </div>
+                    <div class="stat-icon bg-info bg-opacity-10 text-info">
+                        <i class="bi bi-shop"></i>
+                    </div>
+                </div>
+                <div class="d-flex justify-content-between align-items-center pt-2 border-top border-light">
+                    <small class="text-muted">{{ analytics.occupancy_rate }}% Occupancy</small>
+                    <a href="{% url 'rentals:shop_list' %}?status=occupied" class="small fw-semibold text-info text-decoration-none">
+                        Occupied &rarr;
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <!-- 6. Total Vacant Shops -->
+        <div class="col-12 col-sm-6 col-xl-4">
+            <div class="stat-card border-start border-4 border-secondary">
+                <div class="d-flex justify-content-between align-items-start mb-2">
+                    <div>
+                        <div class="stat-label text-secondary">Vacant Shops</div>
+                        <div class="stat-value text-dark">
+                            {{ analytics.total_vacant_shops }} <span class="text-muted fs-6 fw-normal">available</span>
+                        </div>
+                    </div>
+                    <div class="stat-icon bg-secondary bg-opacity-10 text-secondary">
+                        <i class="bi bi-door-open"></i>
+                    </div>
+                </div>
+                <div class="d-flex justify-content-between align-items-center pt-2 border-top border-light">
+                    <small class="text-muted">Ready to lease</small>
+                    <a href="{% url 'rentals:shop_list' %}?status=vacant" class="small fw-semibold text-secondary text-decoration-none">
+                        Vacant &rarr;
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================================================================= -->
+    <!-- 4 CHARTS (CHART.JS) -->
+    <!-- ================================================================= -->
+    <div class="row g-3 mb-4">
+        <!-- Chart 1: Monthly Income vs Expenses -->
+        <div class="col-12 col-lg-8">
+            <div class="chart-card">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h5 class="h6 fw-bold mb-0 text-dark">
+                        <i class="bi bi-bar-chart-line-fill text-primary me-2"></i>Monthly Income vs Expenses
+                    </h5>
+                    <span class="badge bg-light text-muted border">Last 6 Months</span>
+                </div>
+                <div class="chart-container">
+                    <canvas id="monthlyIncomeExpenseChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- Chart 2: Income Distribution by Shop -->
+        <div class="col-12 col-lg-4">
+            <div class="chart-card">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h5 class="h6 fw-bold mb-0 text-dark">
+                        <i class="bi bi-pie-chart-fill text-success me-2"></i>Income by Shop
+                    </h5>
+                    <span class="badge bg-light text-muted border">Selected Period</span>
+                </div>
+                <div class="chart-container">
+                    <canvas id="incomeByShopChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- Chart 4: Monthly Financial Balance Trend -->
+        <div class="col-12 col-lg-8">
+            <div class="chart-card">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h5 class="h6 fw-bold mb-0 text-dark">
+                        <i class="bi bi-graph-up text-primary me-2"></i>Financial Balance Trend
+                    </h5>
+                    <span class="badge bg-light text-muted border">Cumulative Available Balance</span>
+                </div>
+                <div class="chart-container">
+                    <canvas id="balanceTrendChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- Chart 3: Expense Distribution by Category -->
+        <div class="col-12 col-lg-4">
+            <div class="chart-card">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h5 class="h6 fw-bold mb-0 text-dark">
+                        <i class="bi bi-pie-chart-fill text-danger me-2"></i>Expense Breakdown
+                    </h5>
+                    <span class="badge bg-light text-muted border">Selected Period</span>
+                </div>
+                <div class="chart-container">
+                    <canvas id="expenseByCategoryChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================================================================= -->
+    <!-- 5 ADDITIONAL OPERATIONAL SECTIONS -->
+    <!-- ================================================================= -->
+    <div class="row g-3 mb-4">
+        <!-- Section 1: Recent Transactions -->
+        <div class="col-12 col-xl-6">
+            <div class="section-card h-100">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span class="text-dark">
+                        <i class="bi bi-clock-history text-primary me-2"></i>Recent Transactions
+                    </span>
+                    <a href="{% url 'finance:transaction_list' %}" class="btn btn-sm btn-outline-primary py-0 px-2">
+                        View All
+                    </a>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light small text-muted">
+                            <tr>
+                                <th>Date</th>
+                                <th>Description / Category</th>
+                                <th>Shop</th>
+                                <th class="text-end">Amount</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for txn in analytics.recent_transactions %}
+                            <tr>
+                                <td class="small text-nowrap">{{ txn.transaction_date|date:"d M Y" }}</td>
+                                <td>
+                                    <div class="fw-semibold small text-truncate" style="max-width: 200px;">
+                                        {{ txn.description|default:txn.get_category_display }}
+                                    </div>
+                                    <span class="badge {% if txn.transaction_type == 'income' %}bg-success-subtle text-success border border-success-subtle{% else %}bg-danger-subtle text-danger border border-danger-subtle{% endif %} small" style="font-size: 0.7rem;">
+                                        {{ txn.get_category_display }}
+                                    </span>
+                                </td>
+                                <td class="small">
+                                    {% if txn.shop %}
+                                        <a href="{% url 'rentals:shop_detail' txn.shop.pk %}" class="text-decoration-none">
+                                            {{ txn.shop.name_or_number }}
+                                        </a>
+                                    {% else %}
+                                        <span class="text-muted">&mdash;</span>
+                                    {% endif %}
+                                </td>
+                                <td class="text-end fw-bold {% if txn.transaction_type == 'income' %}text-success{% else %}text-danger{% endif %} text-nowrap">
+                                    {% if txn.transaction_type == 'income' %}&plus;{% else %}&minus;{% endif %}₹{{ txn.amount|intcomma }}
+                                </td>
+                            </tr>
+                            {% empty %}
+                            <tr>
+                                <td colspan="4" class="text-center py-4 text-muted small">
+                                    <i class="bi bi-inbox fs-4 d-block mb-1"></i>No transactions recorded yet.
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 2: Pending Rent Payments -->
+        <div class="col-12 col-xl-6">
+            <div class="section-card h-100">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span class="text-dark">
+                        <i class="bi bi-hourglass-bottom text-warning me-2"></i>Pending Rent Payments
+                    </span>
+                    <a href="{% url 'rentals:rent_charge_list' %}?status=pending" class="btn btn-sm btn-outline-warning text-dark py-0 px-2">
+                        View All
+                    </a>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light small text-muted">
+                            <tr>
+                                <th>Shop &amp; Tenant</th>
+                                <th>Due Date</th>
+                                <th class="text-end">Pending</th>
+                                <th class="text-center">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for charge in analytics.pending_rent_charges %}
+                            <tr>
+                                <td>
+                                    <div class="fw-semibold small">
+                                        <a href="{% url 'rentals:shop_detail' charge.lease.shop.pk %}" class="text-decoration-none">
+                                            {{ charge.lease.shop.name_or_number }}
+                                        </a>
+                                    </div>
+                                    <small class="text-muted">{{ charge.lease.tenant.full_name }}</small>
+                                </td>
+                                <td class="small text-nowrap">
+                                    {{ charge.due_date|date:"d M Y" }}
+                                    {% if charge.status == 'overdue' %}
+                                        <span class="badge bg-danger-subtle text-danger border border-danger-subtle d-block mt-1" style="font-size: 0.65rem;">Overdue</span>
+                                    {% endif %}
+                                </td>
+                                <td class="text-end fw-bold text-danger text-nowrap">
+                                    ₹{{ charge.pending_amount|intcomma }}
+                                </td>
+                                <td class="text-center">
+                                    <a href="{% url 'rentals:rent_payment_create' charge.pk %}" class="btn btn-sm btn-success py-1 px-2">
+                                        <i class="bi bi-cash me-1"></i>Collect
+                                    </a>
+                                </td>
+                            </tr>
+                            {% empty %}
+                            <tr>
+                                <td colspan="4" class="text-center py-4 text-muted small">
+                                    <i class="bi bi-check-circle fs-4 text-success d-block mb-1"></i>All rent charges are fully paid!
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-3 mb-4">
+        <!-- Section 3: Overdue Tenants -->
+        <div class="col-12 col-xl-6">
+            <div class="section-card h-100 border-start border-4 border-danger">
+                <div class="card-header bg-danger bg-opacity-10 d-flex justify-content-between align-items-center">
+                    <span class="text-danger fw-bold">
+                        <i class="bi bi-exclamation-octagon-fill me-2"></i>Overdue Tenants
+                    </span>
+                    <span class="badge bg-danger">{{ analytics.overdue_charges|length }} Overdue</span>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light small text-muted">
+                            <tr>
+                                <th>Tenant / Shop</th>
+                                <th>Contact</th>
+                                <th>Overdue By</th>
+                                <th class="text-end">Amount</th>
+                                <th class="text-center">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for charge in analytics.overdue_charges %}
+                            <tr>
+                                <td>
+                                    <div class="fw-semibold small">{{ charge.lease.tenant.full_name }}</div>
+                                    <small class="text-muted">{{ charge.lease.shop.name_or_number }} ({{ charge.billing_month|date:"M Y" }})</small>
+                                </td>
+                                <td class="small">
+                                    <a href="tel:{{ charge.lease.tenant.phone }}" class="text-decoration-none">
+                                        <i class="bi bi-telephone me-1 text-primary"></i>{{ charge.lease.tenant.phone }}
+                                    </a>
+                                </td>
+                                <td class="small">
+                                    <span class="badge bg-danger text-white">
+                                        {{ charge.days_overdue }} days
+                                    </span>
+                                </td>
+                                <td class="text-end fw-bold text-danger text-nowrap">
+                                    ₹{{ charge.pending_amount|intcomma }}
+                                </td>
+                                <td class="text-center">
+                                    <a href="{% url 'rentals:rent_payment_create' charge.pk %}" class="btn btn-sm btn-danger py-1 px-2">
+                                        Pay
+                                    </a>
+                                </td>
+                            </tr>
+                            {% empty %}
+                            <tr>
+                                <td colspan="5" class="text-center py-4 text-muted small">
+                                    <i class="bi bi-shield-check fs-4 text-success d-block mb-1"></i>No overdue tenants! Excellent collection record.
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 5: Upcoming Rent Due Dates -->
+        <div class="col-12 col-xl-6">
+            <div class="section-card h-100">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span class="text-dark">
+                        <i class="bi bi-calendar-check text-info me-2"></i>Upcoming Rent Due Dates
+                    </span>
+                    <span class="badge bg-light text-muted border">Next 30 Days</span>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light small text-muted">
+                            <tr>
+                                <th>Shop &amp; Tenant</th>
+                                <th>Due Date</th>
+                                <th class="text-end">Due Amount</th>
+                                <th class="text-center">Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for charge in analytics.upcoming_rent_charges %}
+                            <tr>
+                                <td>
+                                    <div class="fw-semibold small">{{ charge.lease.shop.name_or_number }}</div>
+                                    <small class="text-muted">{{ charge.lease.tenant.full_name }}</small>
+                                </td>
+                                <td class="small text-nowrap">
+                                    <i class="bi bi-calendar-event me-1 text-muted"></i>{{ charge.due_date|date:"d M Y" }}
+                                </td>
+                                <td class="text-end fw-bold text-nowrap">
+                                    ₹{{ charge.amount_due|intcomma }}
+                                </td>
+                                <td class="text-center">
+                                    <span class="badge {% if charge.status == 'partially_paid' %}bg-info-subtle text-info{% else %}bg-warning-subtle text-warning-emphasis{% endif %} border small">
+                                        {{ charge.get_status_display }}
+                                    </span>
+                                </td>
+                            </tr>
+                            {% empty %}
+                            <tr>
+                                <td colspan="4" class="text-center py-4 text-muted small">
+                                    <i class="bi bi-calendar-x fs-4 d-block mb-1"></i>No upcoming rent due dates scheduled in the next 30 days.
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Section 4: Shop Occupancy Overview -->
+    <div class="row g-3 mb-4">
+        <div class="col-12">
+            <div class="section-card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <div class="d-flex align-items-center gap-3">
+                        <span class="text-dark">
+                            <i class="bi bi-building-check text-primary me-2"></i>Shop Occupancy Overview
+                        </span>
+                        <div class="progress d-none d-md-flex" style="width: 140px; height: 10px;">
+                            <div class="progress-bar bg-success" role="progressbar" style="width: {{ analytics.occupancy_rate }}%;" aria-valuenow="{{ analytics.occupancy_rate }}" aria-valuemin="0" aria-valuemax="100"></div>
+                        </div>
+                        <small class="text-muted d-none d-md-inline">{{ analytics.occupancy_rate }}% Occupied</small>
+                    </div>
+                    <a href="{% url 'rentals:shop_list' %}" class="btn btn-sm btn-outline-primary py-0 px-2">
+                        Manage Shops
+                    </a>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light small text-muted">
+                            <tr>
+                                <th>Shop Name / Number</th>
+                                <th>Status</th>
+                                <th>Active Tenant</th>
+                                <th>Monthly Rent</th>
+                                <th>Address</th>
+                                <th class="text-center">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for shop in analytics.shop_occupancy_list %}
+                            <tr>
+                                <td class="fw-semibold text-nowrap">
+                                    <a href="{% url 'rentals:shop_detail' shop.pk %}" class="text-decoration-none">
+                                        {{ shop.name_or_number }}
+                                    </a>
+                                </td>
+                                <td>
+                                    {% if shop.rental_status == 'occupied' %}
+                                        <span class="badge bg-success-subtle text-success border border-success-subtle">Occupied</span>
+                                    {% else %}
+                                        <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">Vacant</span>
+                                    {% endif %}
+                                </td>
+                                <td class="small">
+                                    {% with current_lease=shop.current_active_lease %}
+                                        {% if current_lease %}
+                                            <a href="{% url 'rentals:tenant_detail' current_lease.tenant.pk %}" class="text-decoration-none fw-semibold">
+                                                {{ current_lease.tenant.full_name }}
+                                            </a>
+                                            <small class="text-muted d-block">Due Day: {{ current_lease.rent_due_day }}th</small>
+                                        {% else %}
+                                            <span class="text-muted">&mdash; None &mdash;</span>
+                                        {% endif %}
+                                    {% endwith %}
+                                </td>
+                                <td class="fw-bold text-nowrap">
+                                    ₹{{ shop.monthly_rent|intcomma }}
+                                </td>
+                                <td class="small text-muted text-truncate" style="max-width: 200px;">
+                                    {{ shop.address|default:"&mdash;" }}
+                                </td>
+                                <td class="text-center">
+                                    <a href="{% url 'rentals:shop_detail' shop.pk %}" class="btn btn-sm btn-outline-secondary py-1 px-2">
+                                        View Details
+                                    </a>
+                                </td>
+                            </tr>
+                            {% empty %}
+                            <tr>
+                                <td colspan="6" class="text-center py-4 text-muted small">
+                                    No shops found in system. <a href="{% url 'rentals:shop_create' %}">Add your first shop</a>.
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<!-- Data JSON Payloads for Chart.js -->
+{{ analytics.chart_monthly_income_expense|json_script:"chart-income-expense-data" }}
+{{ analytics.chart_income_by_shop|json_script:"chart-income-shop-data" }}
+{{ analytics.chart_expense_by_category|json_script:"chart-expense-category-data" }}
+{{ analytics.chart_balance_trend|json_script:"chart-balance-trend-data" }}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const formatINR = function(val) {
+        return '₹' + Number(val).toLocaleString('en-IN', {
+            maximumFractionDigits: 2,
+            minimumFractionDigits: 0
+        });
+    };
+
+    // Chart Color Palettes
+    const colors = {
+        primary: '#0d6efd',
+        primaryAlpha: 'rgba(13, 110, 253, 0.15)',
+        success: '#198754',
+        danger: '#dc3545',
+        warning: '#ffc107',
+        info: '#0dcaf0',
+        palette: [
+            '#0d6efd', '#198754', '#ffc107', '#0dcaf0',
+            '#6f42c1', '#d63384', '#fd7e14', '#20c997', '#6c757d'
+        ]
+    };
+
+    // 1. Monthly Income vs Expenses (Bar Chart)
+    const incExpEl = document.getElementById('chart-income-expense-data');
+    if (incExpEl && document.getElementById('monthlyIncomeExpenseChart')) {
+        const incExpData = JSON.parse(incExpEl.textContent);
+        const ctx1 = document.getElementById('monthlyIncomeExpenseChart').getContext('2d');
+        new Chart(ctx1, {
+            type: 'bar',
+            data: {
+                labels: incExpData.labels,
+                datasets: [
+                    {
+                        label: 'Income Received',
+                        data: incExpData.income,
+                        backgroundColor: '#198754',
+                        borderRadius: 6,
+                        maxBarThickness: 32
+                    },
+                    {
+                        label: 'Expenses Paid',
+                        data: incExpData.expenses,
+                        backgroundColor: '#dc3545',
+                        borderRadius: 6,
+                        maxBarThickness: 32
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: 'top',
+                        labels: { boxWidth: 12, font: { size: 12 } }
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                return context.dataset.label + ': ' + formatINR(context.raw);
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        ticks: {
+                            callback: function(value) { return formatINR(value); }
+                        },
+                        grid: { color: '#f1f5f9' }
+                    },
+                    x: {
+                        grid: { display: false }
+                    }
+                }
+            }
+        });
+    }
+
+    // 2. Income Distribution by Shop (Doughnut Chart)
+    const shopIncEl = document.getElementById('chart-income-shop-data');
+    if (shopIncEl && document.getElementById('incomeByShopChart')) {
+        const shopIncData = JSON.parse(shopIncEl.textContent);
+        const ctx2 = document.getElementById('incomeByShopChart').getContext('2d');
+        new Chart(ctx2, {
+            type: 'doughnut',
+            data: {
+                labels: shopIncData.labels,
+                datasets: [{
+                    data: shopIncData.data,
+                    backgroundColor: colors.palette.slice(0, Math.max(shopIncData.labels.length, 1)),
+                    borderWidth: 2,
+                    borderColor: '#ffffff'
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: 'bottom',
+                        labels: { boxWidth: 10, font: { size: 11 } }
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                return context.label + ': ' + formatINR(context.raw);
+                            }
+                        }
+                    }
+                },
+                cutout: '65%'
+            }
+        });
+    }
+
+    // 3. Expense Distribution by Category (Doughnut Chart)
+    const expCatEl = document.getElementById('chart-expense-category-data');
+    if (expCatEl && document.getElementById('expenseByCategoryChart')) {
+        const expCatData = JSON.parse(expCatEl.textContent);
+        const ctx3 = document.getElementById('expenseByCategoryChart').getContext('2d');
+        const hasData = expCatData.data.some(v => v > 0);
+        new Chart(ctx3, {
+            type: 'doughnut',
+            data: {
+                labels: hasData ? expCatData.labels : ['No Expenses in Period'],
+                datasets: [{
+                    data: hasData ? expCatData.data : [1],
+                    backgroundColor: hasData
+                        ? colors.palette.slice(0, Math.max(expCatData.labels.length, 1))
+                        : ['#e2e8f0'],
+                    borderWidth: 2,
+                    borderColor: '#ffffff'
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: 'bottom',
+                        labels: { boxWidth: 10, font: { size: 11 } }
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                if (!hasData) return 'No expenses recorded';
+                                return context.label + ': ' + formatINR(context.raw);
+                            }
+                        }
+                    }
+                },
+                cutout: '65%'
+            }
+        });
+    }
+
+    // 4. Monthly Financial Balance Trend (Area Line Chart)
+    const balTrendEl = document.getElementById('chart-balance-trend-data');
+    if (balTrendEl && document.getElementById('balanceTrendChart')) {
+        const balTrendData = JSON.parse(balTrendEl.textContent);
+        const ctx4 = document.getElementById('balanceTrendChart').getContext('2d');
+        new Chart(ctx4, {
+            type: 'line',
+            data: {
+                labels: balTrendData.labels,
+                datasets: [{
+                    label: 'Available Balance',
+                    data: balTrendData.data,
+                    borderColor: colors.primary,
+                    backgroundColor: colors.primaryAlpha,
+                    fill: true,
+                    tension: 0.35,
+                    pointRadius: 4,
+                    pointHoverRadius: 6,
+                    borderWidth: 2.5
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                return 'Available Balance: ' + formatINR(context.raw);
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    y: {
+                        ticks: {
+                            callback: function(value) { return formatINR(value); }
+                        },
+                        grid: { color: '#f1f5f9' }
+                    },
+                    x: {
+                        grid: { display: false }
+                    }
+                }
+            }
+        });
+    }
+});
+</script>
+{% endblock %}

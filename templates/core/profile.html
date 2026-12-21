@@ -1,0 +1,156 @@
+{% extends 'base.html' %}
+{% load static core_tags %}
+
+{% block title %}My Profile - Rental CRM{% endblock %}
+
+{% block content %}
+<div class="main-content">
+    <div class="page-header mb-4">
+        <h1 class="page-title">
+            <i class="bi bi-person me-2"></i>My Profile
+        </h1>
+        <p class="page-subtitle">View and manage your account settings</p>
+    </div>
+
+    <div class="row g-4">
+        <!-- Profile Info -->
+        <div class="col-12 col-lg-4">
+            <div class="card h-100">
+                <div class="card-body text-center py-4">
+                    <div class="avatar-circle-lg bg-primary-light text-primary mx-auto mb-3">
+                        {{ user.first_name|first|upper }}{{ user.last_name|first|upper }}
+                    </div>
+                    <h4 class="mb-1">{{ user.get_full_name }}</h4>
+                    <p class="text-muted mb-1">@{{ user.username }}</p>
+
+                    <div class="d-flex justify-content-center gap-2 mt-3">
+                        {% if user.is_owner %}
+                            <span class="badge bg-warning px-3 py-2">
+                                <i class="bi bi-star-fill me-1"></i>Owner
+                            </span>
+                        {% else %}
+                            <span class="badge bg-primary px-3 py-2">
+                                <i class="bi bi-people me-1"></i>Family Member
+                            </span>
+                        {% endif %}
+                    </div>
+
+                    <div class="mt-3">
+                        {% if user.is_active %}
+                            <span class="badge badge-bg-success px-3 py-2">
+                                <i class="bi bi-check-circle me-1"></i>Active
+                            </span>
+                        {% else %}
+                            <span class="badge badge-bg-warning px-3 py-2">
+                                <i class="bi bi-pause-circle me-1"></i>Inactive
+                            </span>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Account Details -->
+        <div class="col-12 col-lg-8">
+            <div class="card h-100">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="bi bi-info-circle me-2"></i>Account Information</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label text-muted small">Email</label>
+                            <p class="mb-0">{{ user.email }}</p>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label text-muted small">Phone</label>
+                            <p class="mb-0">{{ user.phone|default:"—" }}</p>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label text-muted small">Username</label>
+                            <p class="mb-0">@{{ user.username }}</p>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label text-muted small">Date Joined</label>
+                            <p class="mb-0">{{ user.date_joined|date:"M d, Y H:i" }}</p>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label text-muted small">Last Login</label>
+                            <p class="mb-0">{{ user.last_login|date:"M d, Y H:i"|default:"Never" }}</p>
+                        </div>
+                    </div>
+
+                    <div class="d-flex gap-2 mt-4 pt-3 border-top">
+                        <a href="{% url 'core:profile_edit' %}" class="btn btn-outline-primary">
+                            <i class="bi bi-pencil me-2"></i>Edit Profile
+                        </a>
+                        <a href="{% url 'core:password_change' %}" class="btn btn-outline-secondary">
+                            <i class="bi bi-key me-2"></i>Change Password
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Permissions -->
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="bi bi-shield-check me-2"></i>Your Permissions</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row g-3">
+                        {% for key, value in permissions.items %}
+                        <div class="col-md-4 col-lg-2">
+                            <div class="d-flex align-items-center p-3 bg-gray-50 rounded-lg">
+                                <div class="me-3">
+                                    {% if value %}
+                                        <i class="bi bi-check-circle-fill text-success fs-4"></i>
+                                    {% else %}
+                                        <i class="bi bi-x-circle text-muted fs-4"></i>
+                                    {% endif %}
+                                </div>
+                                <span class="text-capitalize small">{{ key|replace:"_, " }}</span>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+
+                    {% if user.is_owner %}
+                    <div class="alert alert-info mt-3 mb-0">
+                        <i class="bi bi-info-circle me-2"></i>
+                        As the <strong>Owner</strong>, you have full access to all features including user management,
+                        financial reports, property management, and tenant management.
+                    </div>
+                    {% else %}
+                    <div class="alert alert-secondary mt-3 mb-0">
+                        <i class="bi bi-info-circle me-2"></i>
+                        As a <strong>Family Member</strong>, you have access to view business records and perform
+                        permitted operations. Contact the owner for additional permissions.
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% block extra_css %}
+<style>
+    .avatar-circle-lg {
+        width: 80px;
+        height: 80px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 700;
+        font-size: 2rem;
+    }
+
+    .bg-gray-50 {
+        background-color: var(--color-gray-50);
+    }
+</style>
+{% endblock %}
+{% endblock %}

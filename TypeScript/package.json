@@ -1,0 +1,15 @@
+{
+  "name": "rental-crm-playwright-tests",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "playwright test",
+    "qa:all": "python scripts/run_autonomous_qa.py",
+    "qa:verify": "npx playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.55.0",
+    "@types/node": "^20.0.0",
+    "dotenv": "^16.4.7"
+  }
+}

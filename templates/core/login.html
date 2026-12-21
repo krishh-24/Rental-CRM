@@ -1,0 +1,167 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Login - Rental CRM{% endblock %}
+
+{% block extra_css %}
+<style>
+    .login-page {
+        min-height: calc(100vh - 56px);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 2rem 1rem;
+        background: linear-gradient(135deg, var(--color-gray-50) 0%, var(--color-gray-100) 100%);
+    }
+
+    .login-card {
+        width: 100%;
+        max-width: 420px;
+        border: none;
+        border-radius: var(--radius-xl);
+        box-shadow: var(--shadow-lg);
+        overflow: hidden;
+    }
+
+    .login-header {
+        background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-primary-hover) 100%);
+        color: white;
+        padding: var(--spacing-xl);
+        text-align: center;
+    }
+
+    .login-header .icon {
+        width: 64px;
+        height: 64px;
+        border-radius: 50%;
+        background: rgba(255, 255, 255, 0.2);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin: 0 auto var(--spacing-md);
+        font-size: 1.75rem;
+    }
+
+    .login-body {
+        padding: var(--spacing-xl);
+    }
+
+    .form-floating > label {
+        color: var(--color-gray-600);
+    }
+
+    .form-floating > .form-control:focus ~ label,
+    .form-floating > .form-control:not(:placeholder-shown) ~ label {
+        color: var(--color-primary);
+    }
+
+    .btn-login {
+        width: 100%;
+        padding: var(--spacing-md);
+        font-size: 1.0625rem;
+        font-weight: 600;
+    }
+
+    .login-footer {
+        text-align: center;
+        padding: var(--spacing-lg);
+        background-color: var(--color-gray-50);
+        border-top: 1px solid var(--color-gray-200);
+        color: var(--color-gray-600);
+        font-size: 0.875rem;
+    }
+
+    .login-footer a {
+        color: var(--color-primary);
+        text-decoration: none;
+        font-weight: 500;
+    }
+
+    .login-footer a:hover {
+        text-decoration: underline;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="login-page">
+    <div class="card login-card">
+        <div class="login-header">
+            <div class="icon">
+                <i class="bi bi-building"></i>
+            </div>
+            <h2 class="mb-1 fw-bold">Rental CRM</h2>
+            <p class="mb-0 opacity-75">Sign in to your account</p>
+        </div>
+
+        <div class="login-body">
+            {% if form.non_field_errors %}
+                <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                    {% for error in form.non_field_errors %}
+                        {{ error }}
+                    {% endfor %}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            {% endif %}
+
+            <form method="post" novalidate>
+                {% csrf_token %}
+
+                <div class="form-floating mb-3">
+                    {{ form.username }}
+                    <label for="{{ form.username.id_for_label }}">{{ form.username.label }}</label>
+                    {% if form.username.errors %}
+                        <div class="invalid-feedback d-block">
+                            {% for error in form.username.errors %}{{ error }}{% endfor %}
+                        </div>
+                    {% endif %}
+                </div>
+
+                <div class="form-floating mb-4">
+                    {{ form.password }}
+                    <label for="{{ form.password.id_for_label }}">{{ form.password.label }}</label>
+                    {% if form.password.errors %}
+                        <div class="invalid-feedback d-block">
+                            {% for error in form.password.errors %}{{ error }}{% endfor %}
+                        </div>
+                    {% endif %}
+                </div>
+
+                <button type="submit" class="btn btn-primary btn-login">
+                    <i class="bi bi-box-arrow-in-right me-2"></i>Sign In
+                </button>
+            </form>
+        </div>
+
+        <div class="login-footer">
+            <p class="mb-0">
+                Private application for personal business use.
+                <br>
+                <small>Three shops rental management & finance tracking</small>
+            </p>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // Auto-focus username field
+    document.addEventListener('DOMContentLoaded', function() {
+        const usernameField = document.querySelector('#id_username');
+        if (usernameField) {
+            usernameField.focus();
+        }
+
+        // Add floating label behavior
+        document.querySelectorAll('.form-floating .form-control').forEach(input => {
+            input.addEventListener('focus', function() {
+                this.parentElement.classList.add('focused');
+            });
+            input.addEventListener('blur', function() {
+                this.parentElement.classList.remove('focused');
+            });
+        });
+    });
+</script>
+{% endblock %}

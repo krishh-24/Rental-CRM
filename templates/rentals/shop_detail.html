@@ -1,0 +1,206 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}{{ shop.name_or_number }} - Rental CRM{% endblock %}
+
+{% block content %}
+<div class="main-content">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
+        <div>
+            <div class="d-flex align-items-center gap-2 mb-1">
+                <a href="{% url 'rentals:shop_list' %}" class="btn btn-outline-secondary btn-sm">
+                    <i class="bi bi-arrow-left"></i>
+                </a>
+                <h1 class="page-title mb-0">
+                    <i class="bi bi-shop me-2"></i>{{ shop.name_or_number }}
+                </h1>
+                {% if shop.rental_status == 'occupied' %}
+                    <span class="badge bg-success-subtle text-success border border-success-subtle ms-2">
+                        <i class="bi bi-check-circle-fill me-1"></i>Occupied
+                    </span>
+                {% else %}
+                    <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle ms-2">
+                        <i class="bi bi-door-open me-1"></i>Vacant
+                    </span>
+                {% endif %}
+            </div>
+            <p class="text-muted mb-0">Commercial property overview and lease agreements</p>
+        </div>
+
+        <div class="d-flex gap-2">
+            <a href="{% url 'rentals:shop_update' shop.pk %}" class="btn btn-outline-primary">
+                <i class="bi bi-pencil me-1"></i>Edit Shop
+            </a>
+            {% if shop.rental_status == 'vacant' %}
+                <a href="{% url 'rentals:lease_create' %}?shop={{ shop.pk }}" class="btn btn-primary">
+                    <i class="bi bi-file-earmark-plus me-1"></i>Create Lease
+                </a>
+                <a href="{% url 'rentals:shop_delete' shop.pk %}" class="btn btn-outline-danger">
+                    <i class="bi bi-trash"></i>
+                </a>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <!-- Shop Details Card -->
+        <div class="col-12 col-lg-5">
+            <div class="card border-0 shadow-sm mb-4">
+                <div class="card-header bg-white py-3">
+                    <h5 class="mb-0 fw-bold"><i class="bi bi-info-circle me-2 text-primary"></i>Shop Details</h5>
+                </div>
+                <div class="card-body">
+                    <ul class="list-group list-group-flush">
+                        <li class="list-group-item d-flex justify-content-between px-0 py-2">
+                            <span class="text-muted">Standard Monthly Rent</span>
+                            <span class="fw-bold fs-5 text-primary">₹{{ shop.monthly_rent|floatformat:2 }}</span>
+                        </li>
+                        <li class="list-group-item d-flex justify-content-between px-0 py-2">
+                            <span class="text-muted">Occupancy Status</span>
+                            <span class="fw-semibold text-capitalize">{{ shop.get_rental_status_display }}</span>
+                        </li>
+                        <li class="list-group-item px-0 py-2">
+                            <span class="text-muted d-block mb-1">Address</span>
+                            <div>{{ shop.address|default:"— Not provided —"|linebreaksbr }}</div>
+                        </li>
+                        <li class="list-group-item px-0 py-2">
+                            <span class="text-muted d-block mb-1">Description</span>
+                            <div>{{ shop.description|default:"— No description —"|linebreaksbr }}</div>
+                        </li>
+                        {% if shop.notes %}
+                        <li class="list-group-item px-0 py-2">
+                            <span class="text-muted d-block mb-1">Owner Notes</span>
+                            <div class="bg-light p-2 rounded small">{{ shop.notes|linebreaksbr }}</div>
+                        </li>
+                        {% endif %}
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <!-- Current Tenant / Active Lease Card -->
+        <div class="col-12 col-lg-7">
+            <div class="card border-0 shadow-sm mb-4">
+                <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0 fw-bold">
+                        <i class="bi bi-person-badge me-2 text-primary"></i>Current Occupancy & Lease
+                    </h5>
+                    {% if active_lease %}
+                        <a href="{% url 'rentals:lease_detail' active_lease.pk %}" class="btn btn-sm btn-outline-secondary">
+                            View Lease
+                        </a>
+                    {% endif %}
+                </div>
+                <div class="card-body">
+                    {% if active_lease %}
+                        <div class="d-flex align-items-center mb-3">
+                            <div class="stat-icon bg-primary-light text-primary p-3 rounded-circle me-3">
+                                <i class="bi bi-person fs-3"></i>
+                            </div>
+                            <div>
+                                <h5 class="mb-1">
+                                    <a href="{% url 'rentals:tenant_detail' active_lease.tenant.pk %}" class="text-decoration-none fw-bold">
+                                        {{ active_lease.tenant.full_name }}
+                                    </a>
+                                </h5>
+                                <div class="text-muted small">
+                                    <i class="bi bi-telephone me-1"></i>{{ active_lease.tenant.phone }}
+                                    {% if active_lease.tenant.email %}
+                                        <span class="mx-2">•</span><i class="bi bi-envelope me-1"></i>{{ active_lease.tenant.email }}
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row g-2 bg-light p-3 rounded-3 mb-3">
+                            <div class="col-6 col-md-3">
+                                <span class="text-muted small d-block">Agreed Rent</span>
+                                <span class="fw-bold">₹{{ active_lease.monthly_rent|floatformat:2 }}</span>
+                            </div>
+                            <div class="col-6 col-md-3">
+                                <span class="text-muted small d-block">Security Deposit</span>
+                                <span class="fw-bold">₹{{ active_lease.security_deposit|floatformat:2 }}</span>
+                            </div>
+                            <div class="col-6 col-md-3">
+                                <span class="text-muted small d-block">Start Date</span>
+                                <span class="fw-semibold">{{ active_lease.start_date|date:"d M Y" }}</span>
+                            </div>
+                            <div class="col-6 col-md-3">
+                                <span class="text-muted small d-block">Rent Due Day</span>
+                                <span class="fw-semibold">{{ active_lease.rent_due_day }}th of month</span>
+                            </div>
+                        </div>
+
+                        <form method="post" action="{% url 'rentals:lease_terminate' active_lease.pk %}" onsubmit="return confirm('Are you sure you want to terminate this lease? The shop will become vacant.');">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-outline-danger btn-sm">
+                                <i class="bi bi-x-circle me-1"></i>Terminate Active Lease
+                            </button>
+                        </form>
+                    {% else %}
+                        <div class="text-center py-4 text-muted">
+                            <i class="bi bi-door-open fs-1 text-warning mb-2 d-block"></i>
+                            <h6 class="fw-bold">Shop is Currently Vacant</h6>
+                            <p class="small text-muted mb-3">No active lease agreement for this shop.</p>
+                            <a href="{% url 'rentals:lease_create' %}?shop={{ shop.pk }}" class="btn btn-primary btn-sm">
+                                <i class="bi bi-plus-circle me-1"></i>Assign a Tenant & Create Lease
+                            </a>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Historical Leases Table -->
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-white py-3">
+                    <h5 class="mb-0 fw-bold"><i class="bi bi-clock-history me-2 text-primary"></i>Lease History</h5>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th class="ps-3">Tenant</th>
+                                <th>Period</th>
+                                <th>Rent</th>
+                                <th>Status</th>
+                                <th class="text-end pe-3">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for lease in lease_history %}
+                            <tr>
+                                <td class="ps-3">
+                                    <a href="{% url 'rentals:tenant_detail' lease.tenant.pk %}" class="fw-semibold text-decoration-none">
+                                        {{ lease.tenant.full_name }}
+                                    </a>
+                                </td>
+                                <td class="small">
+                                    {{ lease.start_date|date:"d M Y" }} — {{ lease.end_date|date:"d M Y"|default:"Ongoing" }}
+                                </td>
+                                <td class="fw-semibold">₹{{ lease.monthly_rent|floatformat:2 }}</td>
+                                <td>
+                                    <span class="badge {% if lease.status == 'active' %}bg-success{% elif lease.status == 'terminated' %}bg-secondary{% else %}bg-info{% endif %}">
+                                        {{ lease.get_status_display }}
+                                    </span>
+                                </td>
+                                <td class="text-end pe-3">
+                                    <a href="{% url 'rentals:lease_detail' lease.pk %}" class="btn btn-sm btn-outline-secondary">
+                                        <i class="bi bi-eye"></i>
+                                    </a>
+                                </td>
+                            </tr>
+                            {% empty %}
+                            <tr>
+                                <td colspan="5" class="text-center py-4 text-muted small">
+                                    No lease records recorded for this shop yet.
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,278 @@
+{% extends 'base.html' %}
+{% load static humanize %}
+
+{% block title %}Rent Management - Rental CRM{% endblock %}
+
+{% block content %}
+<div class="main-content">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
+        <div>
+            <h1 class="page-title mb-1">
+                <i class="bi bi-cash-stack me-2"></i>Rent Management & Collections
+            </h1>
+            <p class="text-muted mb-0">Track monthly rent obligations, actual received income, and pending balances</p>
+        </div>
+        <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#generateChargesModal">
+            <i class="bi bi-arrow-repeat me-2"></i>Generate Monthly Charges
+        </button>
+    </div>
+
+    <!-- Financial Invariant Notice -->
+    <div class="alert alert-light border shadow-sm mb-4 d-flex align-items-center" role="alert">
+        <i class="bi bi-shield-check text-primary fs-4 me-3"></i>
+        <div class="small text-muted">
+            <strong class="text-dark">Financial Accuracy Rule:</strong> Rent due represents monthly obligations. Only money actually collected and recorded counts as received income. Unpaid rent is never treated as income.
+        </div>
+    </div>
+
+    <!-- Summary Metrics -->
+    <div class="row g-3 mb-4">
+        <div class="col-12 col-sm-6 col-xl-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body d-flex align-items-center">
+                    <div class="stat-icon bg-primary-light text-primary me-3 p-3 rounded-3">
+                        <i class="bi bi-receipt fs-3"></i>
+                    </div>
+                    <div>
+                        <div class="text-muted small text-uppercase fw-semibold">Total Rent Due</div>
+                        <div class="fs-4 fw-bold">₹{{ total_due|floatformat:2 }}</div>
+                        <div class="text-muted small">Total obligations</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-12 col-sm-6 col-xl-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body d-flex align-items-center">
+                    <div class="stat-icon bg-success-light text-success me-3 p-3 rounded-3">
+                        <i class="bi bi-cash-coin fs-3"></i>
+                    </div>
+                    <div>
+                        <div class="text-muted small text-uppercase fw-semibold">Rent Collected</div>
+                        <div class="fs-4 fw-bold text-success">₹{{ total_collected|floatformat:2 }}</div>
+                        <div class="text-success small"><i class="bi bi-check-circle me-1"></i>Actual income</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-12 col-sm-6 col-xl-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body d-flex align-items-center">
+                    <div class="stat-icon bg-warning-light text-warning me-3 p-3 rounded-3">
+                        <i class="bi bi-hourglass-split fs-3"></i>
+                    </div>
+                    <div>
+                        <div class="text-muted small text-uppercase fw-semibold">Pending Rent</div>
+                        <div class="fs-4 fw-bold text-warning">₹{{ total_pending|floatformat:2 }}</div>
+                        <div class="text-muted small">Yet to be received</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-12 col-sm-6 col-xl-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body d-flex align-items-center">
+                    <div class="stat-icon bg-danger-light text-danger me-3 p-3 rounded-3">
+                        <i class="bi bi-exclamation-triangle fs-3"></i>
+                    </div>
+                    <div>
+                        <div class="text-muted small text-uppercase fw-semibold">Overdue Charges</div>
+                        <div class="fs-4 fw-bold text-danger">{{ overdue_count }}</div>
+                        <div class="text-muted small">Past due date</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Filter & Search Card -->
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body">
+            <form method="get" class="row g-2 align-items-center">
+                <div class="col-12 col-md-4">
+                    <div class="input-group">
+                        <span class="input-group-text bg-light border-end-0">
+                            <i class="bi bi-search"></i>
+                        </span>
+                        <input type="text" name="q" value="{{ search_query }}" class="form-control border-start-0" placeholder="Search shop or tenant...">
+                    </div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <select name="status" class="form-select">
+                        <option value="">All Payment Statuses</option>
+                        {% for val, label in payment_statuses %}
+                        <option value="{{ val }}" {% if current_status == val %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-6 col-md-3">
+                    <input type="month" name="month" value="{{ current_month }}" class="form-control" title="Filter by billing month">
+                </div>
+                <div class="col-12 col-md-2 d-flex gap-2">
+                    <button type="submit" class="btn btn-primary flex-grow-1">Filter</button>
+                    {% if search_query or current_status or current_month %}
+                    <a href="{% url 'rentals:rent_charge_list' %}" class="btn btn-outline-secondary" title="Reset">
+                        <i class="bi bi-x-circle"></i>
+                    </a>
+                    {% endif %}
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Charges Table Card -->
+    <div class="card border-0 shadow-sm">
+        <div class="card-body p-0">
+            {% if charges %}
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Month</th>
+                            <th>Shop</th>
+                            <th>Tenant</th>
+                            <th>Due Date</th>
+                            <th class="text-end">Amount Due</th>
+                            <th class="text-end">Received</th>
+                            <th class="text-end">Pending</th>
+                            <th class="text-center">Status</th>
+                            <th class="text-end">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for charge in charges %}
+                        <tr>
+                            <td class="fw-semibold">
+                                {{ charge.billing_month|date:"F Y" }}
+                            </td>
+                            <td>
+                                <a href="{% url 'rentals:shop_detail' charge.lease.shop.pk %}" class="text-decoration-none fw-semibold">
+                                    {{ charge.lease.shop.name_or_number }}
+                                </a>
+                            </td>
+                            <td>
+                                <a href="{% url 'rentals:tenant_detail' charge.lease.tenant.pk %}" class="text-decoration-none text-secondary">
+                                    {{ charge.lease.tenant.full_name }}
+                                </a>
+                            </td>
+                            <td>
+                                <span class="small">{{ charge.due_date|date:"d M Y" }}</span>
+                            </td>
+                            <td class="text-end fw-semibold">
+                                ₹{{ charge.amount_due|intcomma }}
+                            </td>
+                            <td class="text-end text-success fw-semibold">
+                                ₹{{ charge.amount_paid|intcomma }}
+                            </td>
+                            <td class="text-end text-danger fw-semibold">
+                                ₹{{ charge.pending_amount|intcomma }}
+                            </td>
+                            <td class="text-center">
+                                {% if charge.status == 'paid' %}
+                                    <span class="badge bg-success-light text-success px-3 py-2 rounded-pill">
+                                        <i class="bi bi-check-circle-fill me-1"></i>Paid
+                                    </span>
+                                {% elif charge.status == 'partially_paid' %}
+                                    <span class="badge bg-warning-light text-warning px-3 py-2 rounded-pill">
+                                        <i class="bi bi-pie-chart-fill me-1"></i>Partially Paid
+                                    </span>
+                                {% elif charge.status == 'overdue' %}
+                                    <span class="badge bg-danger-light text-danger px-3 py-2 rounded-pill">
+                                        <i class="bi bi-exclamation-circle-fill me-1"></i>Overdue
+                                    </span>
+                                {% else %}
+                                    <span class="badge bg-secondary-light text-secondary px-3 py-2 rounded-pill">
+                                        <i class="bi bi-hourglass me-1"></i>Pending
+                                    </span>
+                                {% endif %}
+                            </td>
+                            <td class="text-end">
+                                <div class="btn-group btn-group-sm">
+                                    <a href="{% url 'rentals:rent_charge_detail' charge.pk %}" class="btn btn-outline-primary" title="View details and payments">
+                                        <i class="bi bi-eye me-1"></i>Details
+                                    </a>
+                                    {% if charge.status != 'paid' %}
+                                    <a href="{% url 'rentals:rent_payment_create' charge.pk %}" class="btn btn-success" title="Record Payment">
+                                        <i class="bi bi-plus-circle me-1"></i>Record Pay
+                                    </a>
+                                    {% endif %}
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Pagination -->
+            {% if is_paginated %}
+            <div class="card-footer bg-white border-0 py-3">
+                <nav>
+                    <ul class="pagination justify-content-center mb-0">
+                        {% if page_obj.has_previous %}
+                        <li class="page-item">
+                            <a class="page-link" href="?page={{ page_obj.previous_page_number }}{% if search_query %}&q={{ search_query }}{% endif %}{% if current_status %}&status={{ current_status }}{% endif %}{% if current_month %}&month={{ current_month }}{% endif %}">Previous</a>
+                        </li>
+                        {% endif %}
+                        <li class="page-item disabled">
+                            <span class="page-link">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+                        </li>
+                        {% if page_obj.has_next %}
+                        <li class="page-item">
+                            <a class="page-link" href="?page={{ page_obj.next_page_number }}{% if search_query %}&q={{ search_query }}{% endif %}{% if current_status %}&status={{ current_status }}{% endif %}{% if current_month %}&month={{ current_month }}{% endif %}">Next</a>
+                        </li>
+                        {% endif %}
+                    </ul>
+                </nav>
+            </div>
+            {% endif %}
+
+            {% else %}
+            <div class="text-center py-5">
+                <div class="mb-3 text-muted">
+                    <i class="bi bi-receipt fs-1"></i>
+                </div>
+                <h5 class="fw-semibold">No rent charges found</h5>
+                <p class="text-muted mb-3">Generate charges for active leases to begin tracking rent obligations.</p>
+                <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#generateChargesModal">
+                    <i class="bi bi-arrow-repeat me-2"></i>Generate Monthly Charges
+                </button>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- Generate Monthly Charges Modal -->
+<div class="modal fade" id="generateChargesModal" tabindex="-1" aria-labelledby="generateChargesModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form method="post" action="{% url 'rentals:generate_rent_charges' %}">
+                {% csrf_token %}
+                <div class="modal-header">
+                    <h5 class="modal-title" id="generateChargesModalLabel">
+                        <i class="bi bi-calendar-plus me-2"></i>Generate Monthly Rent Charges
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="text-muted small">
+                        This operation automatically generates rent obligation records for all currently <strong>Active Leases</strong> for the selected month.
+                    </p>
+                    <div class="mb-3">
+                        <label for="month" class="form-label fw-semibold">Billing Month</label>
+                        <input type="month" name="month" id="month" class="form-control" placeholder="YYYY-MM">
+                        <div class="form-text">Leave blank to generate for the current calendar month. Existing charges are skipped automatically to prevent duplicates.</div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-check2-circle me-1"></i>Generate Charges
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

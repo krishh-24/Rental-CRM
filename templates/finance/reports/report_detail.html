@@ -1,0 +1,688 @@
+{% extends 'base.html' %}
+{% load static humanize %}
+
+{% block title %}{{ report_data.title }} - Rental CRM{% endblock %}
+
+{% block extra_css %}
+<style>
+    .report-table th {
+        font-size: 0.825rem;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        font-weight: 600;
+        background-color: #f8fafc;
+    }
+    .report-table td {
+        font-size: 0.9rem;
+    }
+    .kpi-card {
+        background: white;
+        border-radius: 10px;
+        padding: 1rem 1.25rem;
+        border: 1px solid #e2e8f0;
+    }
+    .kpi-val {
+        font-size: 1.5rem;
+        font-weight: 700;
+        color: #0f172a;
+    }
+    .kpi-lbl {
+        font-size: 0.75rem;
+        text-transform: uppercase;
+        font-weight: 600;
+        color: #64748b;
+    }
+    @media print {
+        /* Hide UI controls during print */
+        .navbar, .footer, .btn, .filter-card, .messages, .no-print, .breadcrumb {
+            display: none !important;
+        }
+        body {
+            background: white !important;
+            padding: 0 !important;
+            margin: 0 !important;
+        }
+        main {
+            padding: 0 !important;
+            margin: 0 !important;
+        }
+        .report-sheet {
+            border: none !important;
+            box-shadow: none !important;
+        }
+        .print-title {
+            display: block !important;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="main-content py-3">
+
+    <!-- Breadcrumb & Top Bar -->
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-3 no-print">
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb mb-0">
+                <li class="breadcrumb-item"><a href="{% url 'dashboard' %}">Dashboard</a></li>
+                <li class="breadcrumb-item"><a href="{% url 'finance:reports_index' %}">Reports</a></li>
+                <li class="breadcrumb-item active" aria-current="page">{{ report_data.title }}</li>
+            </ol>
+        </nav>
+
+        <!-- Export & Print Actions -->
+        <div class="d-flex flex-wrap gap-2">
+            <!-- Excel Export button with query parameters -->
+            <a href="?{% for key, value in request.GET.items %}{% if key != 'export' %}{{ key }}={{ value }}&{% endif %}{% endfor %}export=excel"
+               class="btn btn-sm btn-outline-success">
+                <i class="bi bi-file-earmark-excel me-1"></i>Export to Excel
+            </a>
+
+            <!-- PDF Export button with query parameters -->
+            <a href="?{% for key, value in request.GET.items %}{% if key != 'export' %}{{ key }}={{ value }}&{% endif %}{% endfor %}export=pdf"
+               class="btn btn-sm btn-outline-danger">
+                <i class="bi bi-file-earmark-pdf me-1"></i>Export to PDF
+            </a>
+
+            <!-- Print Button -->
+            <button onclick="window.print()" class="btn btn-sm btn-outline-secondary">
+                <i class="bi bi-printer me-1"></i>Print
+            </button>
+        </div>
+    </div>
+
+    <!-- Filter Card -->
+    <div class="card border-0 shadow-sm mb-4 bg-light filter-card no-print">
+        <div class="card-body py-3">
+            <form method="get" class="row g-2 align-items-end">
+                <!-- Date From -->
+                {% if report_type != 'yearly_income_expense' %}
+                <div class="col-6 col-md-2">
+                    <label class="form-label small text-muted mb-1">From Date</label>
+                    <input type="date" name="date_from" class="form-control form-control-sm" value="{{ date_from }}">
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label small text-muted mb-1">To Date</label>
+                    <input type="date" name="date_to" class="form-control form-control-sm" value="{{ date_to }}">
+                </div>
+                {% endif %}
+
+                <!-- Year Filter for Yearly Report -->
+                {% if report_type == 'yearly_income_expense' %}
+                <div class="col-6 col-md-2">
+                    <label class="form-label small text-muted mb-1">Select Year</label>
+                    <input type="number" name="year" class="form-control form-control-sm" value="{{ selected_year|default:report_data.year }}" min="2000" max="2099">
+                </div>
+                {% endif %}
+
+                <!-- Shop Filter -->
+                <div class="col-6 col-md-3">
+                    <label class="form-label small text-muted mb-1">Filter by Shop</label>
+                    <select name="shop_id" class="form-select form-select-sm">
+                        <option value="">All Shops</option>
+                        {% for s in shops %}
+                            <option value="{{ s.pk }}" {% if selected_shop_id == s.pk|stringformat:"s" %}selected{% endif %}>
+                                {{ s.name_or_number }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <!-- Tenant Filter (for Tenant Payment History) -->
+                {% if report_type == 'tenant_payment_history' %}
+                <div class="col-6 col-md-3">
+                    <label class="form-label small text-muted mb-1">Filter by Tenant</label>
+                    <select name="tenant_id" class="form-select form-select-sm">
+                        <option value="">All Tenants</option>
+                        {% for t in tenants %}
+                            <option value="{{ t.pk }}" {% if selected_tenant_id == t.pk|stringformat:"s" %}selected{% endif %}>
+                                {{ t.full_name }} ({{ t.phone }})
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                {% endif %}
+
+                <!-- Status Filter (for Pending Rent) -->
+                {% if report_type == 'pending_rent' %}
+                <div class="col-6 col-md-2">
+                    <label class="form-label small text-muted mb-1">Charge Status</label>
+                    <select name="status" class="form-select form-select-sm">
+                        <option value="">All Unsettled</option>
+                        <option value="overdue" {% if selected_status == 'overdue' %}selected{% endif %}>Overdue Only</option>
+                        <option value="pending" {% if selected_status == 'pending' %}selected{% endif %}>Pending</option>
+                        <option value="partially_paid" {% if selected_status == 'partially_paid' %}selected{% endif %}>Partially Paid</option>
+                    </select>
+                </div>
+                {% endif %}
+
+                <!-- Transaction Type Filter (for Transaction Statement) -->
+                {% if report_type == 'transaction_statement' %}
+                <div class="col-6 col-md-2">
+                    <label class="form-label small text-muted mb-1">Transaction Type</label>
+                    <select name="type" class="form-select form-select-sm">
+                        <option value="">All Types</option>
+                        <option value="income" {% if selected_type == 'income' %}selected{% endif %}>Income Only</option>
+                        <option value="expense" {% if selected_type == 'expense' %}selected{% endif %}>Expenses Only</option>
+                        <option value="liability" {% if selected_type == 'liability' %}selected{% endif %}>Deposits Only</option>
+                    </select>
+                </div>
+                {% endif %}
+
+                <!-- Action Buttons -->
+                <div class="col-12 col-md-3 d-flex gap-2">
+                    <button type="submit" class="btn btn-sm btn-primary">
+                        <i class="bi bi-filter me-1"></i>Apply Filter
+                    </button>
+                    <a href="{% url 'finance:financial_report' report_type %}" class="btn btn-sm btn-outline-secondary">
+                        Reset
+                    </a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Main Report Sheet -->
+    <div class="card border shadow-sm report-sheet mb-4">
+        <!-- Print Header Banner -->
+        <div class="card-header bg-white py-3 border-bottom">
+            <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center">
+                <div>
+                    <h3 class="h4 fw-bold text-dark mb-1">
+                        {{ report_data.title }}
+                    </h3>
+                    <p class="text-muted small mb-0">
+                        Private Rental Management System &bull; Real-time Database Ledger
+                        {% if report_data.date_from or report_data.date_to %}
+                            &bull; Period: <strong>{{ report_data.date_from|default:"Start" }}</strong> to <strong>{{ report_data.date_to|default:"Present" }}</strong>
+                        {% endif %}
+                        {% if report_data.shop %}
+                            &bull; Shop: <strong>{{ report_data.shop.name_or_number }}</strong>
+                        {% endif %}
+                    </p>
+                </div>
+                <div class="text-sm-end mt-2 mt-sm-0">
+                    <span class="badge bg-light text-secondary border">
+                        <i class="bi bi-calendar3 me-1"></i>Report As Of: {% now "d M Y, H:i" %}
+                    </span>
+                </div>
+            </div>
+        </div>
+
+        <div class="card-body p-0">
+
+            <!-- 1. MONTHLY INCOME REPORT -->
+            {% if report_type == 'monthly_income' %}
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 report-table">
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Shop</th>
+                            <th>Category</th>
+                            <th>Description</th>
+                            <th>Method</th>
+                            <th>Reference #</th>
+                            <th class="text-end">Amount</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for it in report_data.items %}
+                        <tr>
+                            <td class="text-nowrap">{{ it.date|date:"d M Y" }}</td>
+                            <td>{{ it.shop_name }}</td>
+                            <td><span class="badge bg-success-subtle text-success border border-success-subtle">{{ it.category_display }}</span></td>
+                            <td class="small">{{ it.description }}</td>
+                            <td>{{ it.payment_method }}</td>
+                            <td class="small text-muted">{{ it.reference_number }}</td>
+                            <td class="text-end fw-bold text-success text-nowrap">+₹{{ it.amount|intcomma }}</td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="7" class="text-center py-4 text-muted">No income transactions found in this period.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                    <tfoot class="table-light fw-bold">
+                        <tr>
+                            <td colspan="5">TOTAL INCOME RECEIVED</td>
+                            <td class="text-muted small">{{ report_data.count }} items</td>
+                            <td class="text-end text-success fs-6 text-nowrap">₹{{ report_data.total_income|intcomma }}</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+
+            <!-- 2. MONTHLY EXPENSE REPORT -->
+            {% elif report_type == 'monthly_expense' %}
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 report-table">
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Shop / Unit</th>
+                            <th>Category</th>
+                            <th>Description</th>
+                            <th>Method</th>
+                            <th>Reference #</th>
+                            <th class="text-end">Amount</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for it in report_data.items %}
+                        <tr>
+                            <td class="text-nowrap">{{ it.date|date:"d M Y" }}</td>
+                            <td>{{ it.shop_name }}</td>
+                            <td><span class="badge bg-danger-subtle text-danger border border-danger-subtle">{{ it.category_display }}</span></td>
+                            <td class="small">{{ it.description }}</td>
+                            <td>{{ it.payment_method }}</td>
+                            <td class="small text-muted">{{ it.reference_number }}</td>
+                            <td class="text-end fw-bold text-danger text-nowrap">-₹{{ it.amount|intcomma }}</td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="7" class="text-center py-4 text-muted">No expense transactions recorded in this period.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                    <tfoot class="table-light fw-bold">
+                        <tr>
+                            <td colspan="5">TOTAL EXPENSES PAID</td>
+                            <td class="text-muted small">{{ report_data.count }} items</td>
+                            <td class="text-end text-danger fs-6 text-nowrap">₹{{ report_data.total_expenses|intcomma }}</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+
+            <!-- 3. YEARLY INCOME AND EXPENSE REPORT -->
+            {% elif report_type == 'yearly_income_expense' %}
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 report-table">
+                    <thead>
+                        <tr>
+                            <th>Month</th>
+                            <th class="text-end">Actual Income Received</th>
+                            <th class="text-end">Actual Expenses Paid</th>
+                            <th class="text-end">Net Operating Margin</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for m in report_data.months %}
+                        <tr>
+                            <td class="fw-semibold">{{ m.month_name }} {{ report_data.year }}</td>
+                            <td class="text-end text-success fw-bold text-nowrap">₹{{ m.income|intcomma }}</td>
+                            <td class="text-end text-danger fw-bold text-nowrap">₹{{ m.expenses|intcomma }}</td>
+                            <td class="text-end fw-bold text-nowrap {% if m.net_margin < 0 %}text-danger{% else %}text-primary{% endif %}">
+                                ₹{{ m.net_margin|intcomma }}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                    <tfoot class="table-light fw-bold">
+                        <tr>
+                            <td>FULL YEAR {{ report_data.year }} TOTALS</td>
+                            <td class="text-end text-success fs-6 text-nowrap">₹{{ report_data.total_income|intcomma }}</td>
+                            <td class="text-end text-danger fs-6 text-nowrap">₹{{ report_data.total_expenses|intcomma }}</td>
+                            <td class="text-end {% if report_data.net_operating_income < 0 %}text-danger{% else %}text-primary{% endif %} fs-6 text-nowrap">
+                                ₹{{ report_data.net_operating_income|intcomma }}
+                            </td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+
+            <!-- 4. SHOP-WISE RENTAL INCOME REPORT -->
+            {% elif report_type == 'shop_rental_income' %}
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 report-table">
+                    <thead>
+                        <tr>
+                            <th>Shop</th>
+                            <th>Current Tenant</th>
+                            <th>Status</th>
+                            <th class="text-end">Asking Rent</th>
+                            <th class="text-end">Total Billed</th>
+                            <th class="text-end">Total Collected</th>
+                            <th class="text-end">Pending Rent</th>
+                            <th class="text-center">Collection %</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for s in report_data.shops %}
+                        <tr>
+                            <td class="fw-semibold">{{ s.shop_name }}</td>
+                            <td>{{ s.tenant_name }}</td>
+                            <td>
+                                <span class="badge {% if s.rental_status == 'Occupied' %}bg-success-subtle text-success border border-success-subtle{% else %}bg-warning-subtle text-warning-emphasis border border-warning-subtle{% endif %}">
+                                    {{ s.rental_status }}
+                                </span>
+                            </td>
+                            <td class="text-end text-nowrap">₹{{ s.monthly_rent|intcomma }}</td>
+                            <td class="text-end fw-semibold text-nowrap">₹{{ s.total_billed|intcomma }}</td>
+                            <td class="text-end text-success fw-bold text-nowrap">₹{{ s.total_collected|intcomma }}</td>
+                            <td class="text-end text-danger fw-bold text-nowrap">₹{{ s.pending_rent|intcomma }}</td>
+                            <td class="text-center">
+                                <span class="badge {% if s.collection_rate >= 90 %}bg-success{% elif s.collection_rate >= 50 %}bg-warning text-dark{% else %}bg-danger{% endif %}">
+                                    {{ s.collection_rate }}%
+                                </span>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="8" class="text-center py-4 text-muted">No shops found.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                    <tfoot class="table-light fw-bold">
+                        <tr>
+                            <td colspan="4">GRAND TOTALS</td>
+                            <td class="text-end text-nowrap">₹{{ report_data.grand_total_billed|intcomma }}</td>
+                            <td class="text-end text-success text-nowrap fs-6">₹{{ report_data.grand_total_collected|intcomma }}</td>
+                            <td class="text-end text-danger text-nowrap fs-6">₹{{ report_data.grand_total_pending|intcomma }}</td>
+                            <td class="text-center">{{ report_data.overall_collection_rate }}%</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+
+            <!-- 5. TENANT-WISE PAYMENT HISTORY -->
+            {% elif report_type == 'tenant_payment_history' %}
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 report-table">
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Tenant</th>
+                            <th>Contact</th>
+                            <th>Shop</th>
+                            <th>Billing Month</th>
+                            <th>Method</th>
+                            <th>Reference #</th>
+                            <th class="text-end">Amount Paid</th>
+                            <th>Recorded By</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for p in report_data.payments %}
+                        <tr>
+                            <td class="text-nowrap">{{ p.payment_date|date:"d M Y" }}</td>
+                            <td class="fw-semibold">{{ p.tenant_name }}</td>
+                            <td class="small">{{ p.tenant_phone }}</td>
+                            <td>{{ p.shop_name }}</td>
+                            <td>{{ p.billing_month }}</td>
+                            <td>{{ p.payment_method }}</td>
+                            <td class="small text-muted">{{ p.reference_number }}</td>
+                            <td class="text-end text-success fw-bold text-nowrap">₹{{ p.amount|intcomma }}</td>
+                            <td class="small text-muted">{{ p.recorded_by }}</td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="9" class="text-center py-4 text-muted">No tenant payment records found.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                    <tfoot class="table-light fw-bold">
+                        <tr>
+                            <td colspan="6">TOTAL PAYMENTS RECORDED</td>
+                            <td class="text-muted small">{{ report_data.count }} records</td>
+                            <td class="text-end text-success fs-6 text-nowrap">₹{{ report_data.total_paid|intcomma }}</td>
+                            <td></td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+
+            <!-- 6. PENDING RENT REPORT -->
+            {% elif report_type == 'pending_rent' %}
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 report-table">
+                    <thead>
+                        <tr>
+                            <th>Shop</th>
+                            <th>Tenant</th>
+                            <th>Phone</th>
+                            <th>Billing Month</th>
+                            <th>Due Date</th>
+                            <th class="text-center">Overdue Days</th>
+                            <th class="text-end">Due Amount</th>
+                            <th class="text-end">Amount Paid</th>
+                            <th class="text-end">Pending Amount</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for c in report_data.charges %}
+                        <tr>
+                            <td class="fw-semibold">{{ c.shop_name }}</td>
+                            <td>{{ c.tenant_name }}</td>
+                            <td class="small">{{ c.tenant_phone }}</td>
+                            <td>{{ c.billing_month }}</td>
+                            <td class="text-nowrap">{{ c.due_date|date:"d M Y" }}</td>
+                            <td class="text-center">
+                                {% if c.days_overdue > 0 %}
+                                    <span class="badge bg-danger">{{ c.days_overdue }} days</span>
+                                {% else %}
+                                    <span class="badge bg-light text-muted border">0 days</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-end text-nowrap">₹{{ c.amount_due|intcomma }}</td>
+                            <td class="text-end text-success text-nowrap">₹{{ c.amount_paid|intcomma }}</td>
+                            <td class="text-end text-danger fw-bold text-nowrap">₹{{ c.pending_amount|intcomma }}</td>
+                            <td>
+                                <span class="badge {% if c.status == 'overdue' %}bg-danger{% elif c.status == 'partially_paid' %}bg-info text-dark{% else %}bg-warning text-dark{% endif %}">
+                                    {{ c.status_display }}
+                                </span>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="10" class="text-center py-4 text-success">
+                                <i class="bi bi-check-circle fs-4 d-block mb-1"></i>No pending or overdue rent obligations found!
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                    <tfoot class="table-light fw-bold">
+                        <tr>
+                            <td colspan="5">TOTAL PENDING OBLIGATIONS</td>
+                            <td class="text-center text-muted small">{{ report_data.count }} charges</td>
+                            <td class="text-end text-nowrap">₹{{ report_data.total_amount_due|intcomma }}</td>
+                            <td class="text-end text-success text-nowrap">₹{{ report_data.total_amount_paid|intcomma }}</td>
+                            <td class="text-end text-danger fs-6 text-nowrap">₹{{ report_data.total_pending_amount|intcomma }}</td>
+                            <td></td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+
+            <!-- 7. EXPENSE CATEGORY REPORT -->
+            {% elif report_type == 'expense_category' %}
+            <div class="p-3 border-bottom bg-light">
+                <h6 class="fw-bold mb-2">Category Summary</h6>
+                <div class="row g-2">
+                    {% for c in report_data.categories %}
+                    <div class="col-6 col-md-3">
+                        <div class="kpi-card shadow-sm">
+                            <div class="kpi-lbl">{{ c.category_display }}</div>
+                            <div class="kpi-val text-danger">₹{{ c.total_amount|intcomma }}</div>
+                            <small class="text-muted">{{ c.percentage }}% &bull; {{ c.count }} txns</small>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 report-table">
+                    <thead>
+                        <tr>
+                            <th>Category</th>
+                            <th class="text-center">Transaction Count</th>
+                            <th class="text-end">Total Amount Paid</th>
+                            <th class="text-center">Share of Expenses</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for c in report_data.categories %}
+                        <tr>
+                            <td class="fw-semibold">{{ c.category_display }}</td>
+                            <td class="text-center">{{ c.count }}</td>
+                            <td class="text-end text-danger fw-bold text-nowrap">₹{{ c.total_amount|intcomma }}</td>
+                            <td class="text-center">
+                                <div class="d-inline-flex align-items-center gap-2" style="width: 140px;">
+                                    <div class="progress flex-grow-1" style="height: 6px;">
+                                        <div class="progress-bar bg-danger" style="width: {{ c.percentage }}%;"></div>
+                                    </div>
+                                    <span class="small fw-semibold">{{ c.percentage }}%</span>
+                                </div>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="4" class="text-center py-4 text-muted">No expenses recorded.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                    <tfoot class="table-light fw-bold">
+                        <tr>
+                            <td>GRAND TOTAL</td>
+                            <td class="text-center">{{ report_data.count }}</td>
+                            <td class="text-end text-danger fs-6 text-nowrap">₹{{ report_data.total_expenses|intcomma }}</td>
+                            <td class="text-center">100.0%</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+
+            <!-- 8. COMPLETE TRANSACTION STATEMENT -->
+            {% elif report_type == 'transaction_statement' %}
+            <div class="p-3 border-bottom bg-light">
+                <div class="row g-3">
+                    <div class="col-6 col-md-3">
+                        <div class="kpi-card shadow-sm">
+                            <div class="kpi-lbl">Opening Balance</div>
+                            <div class="kpi-val text-primary">₹{{ report_data.opening_balance|intcomma }}</div>
+                        </div>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <div class="kpi-card shadow-sm">
+                            <div class="kpi-lbl">Total Inflows (Revenue)</div>
+                            <div class="kpi-val text-success">+₹{{ report_data.total_inflow|intcomma }}</div>
+                        </div>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <div class="kpi-card shadow-sm">
+                            <div class="kpi-lbl">Total Outflows (Expenses)</div>
+                            <div class="kpi-val text-danger">-₹{{ report_data.total_outflow|intcomma }}</div>
+                        </div>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <div class="kpi-card shadow-sm">
+                            <div class="kpi-lbl">Closing Available Balance</div>
+                            <div class="kpi-val {% if report_data.closing_balance < 0 %}text-danger{% else %}text-primary{% endif %}">
+                                ₹{{ report_data.closing_balance|intcomma }}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 report-table">
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Reference</th>
+                            <th>Description</th>
+                            <th>Category</th>
+                            <th>Shop</th>
+                            <th>Method</th>
+                            <th class="text-end">Inflow (Credit)</th>
+                            <th class="text-end">Outflow (Debit)</th>
+                            <th class="text-end">Running Balance</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for r in report_data.statement_rows %}
+                        <tr>
+                            <td class="text-nowrap">{{ r.date|date:"d M Y" }}</td>
+                            <td class="small text-muted">{{ r.reference }}</td>
+                            <td class="small">{{ r.description }}</td>
+                            <td>
+                                <span class="badge {% if r.type == 'income' %}bg-success-subtle text-success border border-success-subtle{% elif r.type == 'expense' %}bg-danger-subtle text-danger border border-danger-subtle{% else %}bg-secondary-subtle text-secondary border border-secondary-subtle{% endif %}">
+                                    {{ r.category_display }}
+                                </span>
+                            </td>
+                            <td>{{ r.shop_name }}</td>
+                            <td class="small">{{ r.payment_method }}</td>
+                            <td class="text-end text-success fw-semibold text-nowrap">
+                                {% if r.inflow > 0 %}+₹{{ r.inflow|intcomma }}{% endif %}
+                            </td>
+                            <td class="text-end text-danger fw-semibold text-nowrap">
+                                {% if r.outflow > 0 %}-₹{{ r.outflow|intcomma }}{% endif %}
+                            </td>
+                            <td class="text-end fw-bold text-nowrap {% if r.running_balance < 0 %}text-danger{% else %}text-dark{% endif %}">
+                                ₹{{ r.running_balance|intcomma }}
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="9" class="text-center py-4 text-muted">No transactions found in this period.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                    <tfoot class="table-light fw-bold">
+                        <tr>
+                            <td colspan="6">CLOSING AVAILABLE BALANCE</td>
+                            <td class="text-end text-success text-nowrap">+₹{{ report_data.total_inflow|intcomma }}</td>
+                            <td class="text-end text-danger text-nowrap">-₹{{ report_data.total_outflow|intcomma }}</td>
+                            <td class="text-end text-primary fs-6 text-nowrap">₹{{ report_data.closing_balance|intcomma }}</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+
+            <!-- 9. SECURITY DEPOSIT OUTSTANDING REPORT -->
+            {% elif report_type == 'security_deposit' %}
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 report-table">
+                    <thead>
+                        <tr>
+                            <th>Shop</th>
+                            <th>Associated Tenant</th>
+                            <th class="text-end">Deposits Received</th>
+                            <th class="text-end">Deposits Refunded</th>
+                            <th class="text-end">Net Outstanding Held (Liability)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for d in report_data.deposits %}
+                        <tr>
+                            <td class="fw-semibold">{{ d.shop_name }}</td>
+                            <td>{{ d.tenant_name }}</td>
+                            <td class="text-end text-nowrap">₹{{ d.deposit_received|intcomma }}</td>
+                            <td class="text-end text-muted text-nowrap">₹{{ d.deposit_refunded|intcomma }}</td>
+                            <td class="text-end fw-bold text-primary text-nowrap">₹{{ d.net_held|intcomma }}</td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="5" class="text-center py-4 text-muted">No security deposit transactions found.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                    <tfoot class="table-light fw-bold">
+                        <tr>
+                            <td colspan="2">TOTAL SECURITY DEPOSIT LIABILITIES HELD</td>
+                            <td class="text-end text-nowrap">₹{{ report_data.total_received|intcomma }}</td>
+                            <td class="text-end text-muted text-nowrap">₹{{ report_data.total_refunded|intcomma }}</td>
+                            <td class="text-end text-primary fs-6 text-nowrap">₹{{ report_data.total_liability_held|intcomma }}</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+            {% endif %}
+
+        </div>
+    </div>
+
+</div>
+{% endblock %}
