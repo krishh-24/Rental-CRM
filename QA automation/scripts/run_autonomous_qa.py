@@ -12,8 +12,9 @@ from dotenv import load_dotenv
 load_dotenv()
 
 BASE_URL = os.getenv("BASE_URL", "http://127.0.0.1:8000").rstrip("/")
-REPORTS_DIR = Path("qa-reports")
-TESTS_DIR = Path("TypeScript/test")
+QA_ROOT = Path("QA automation")
+REPORTS_DIR = QA_ROOT / "qa-reports"
+TESTS_DIR = QA_ROOT / "TypeScript" / "test"
 
 # Default headless CLI: "copilot" (GitHub Copilot CLI) or "claude" (Claude Code)
 DEFAULT_AGENT_CLI = os.getenv("QA_AGENT_CLI", "copilot")
@@ -82,8 +83,8 @@ def resolve_cli_executable(cli_name: str) -> str:
 # Run the autonomous QA agent for a specific endpoint, generating a Playwright spec and audit report
 def run_agent_for_endpoint(route: str, slug: str, cli_path: str, cli_type: str) -> bool:
     target_url = f"{BASE_URL}{route}"
-    spec_rel_path = f"TypeScript/test/{slug}.spec.ts"
-    report_rel_path = f"qa-reports/{slug}-audit.md"
+    spec_rel_path = f"QA automation/TypeScript/test/{slug}.spec.ts"
+    report_rel_path = f"QA automation/qa-reports/{slug}-audit.md"
 
     prompt = (
         f"Use the playwright-qa-auditor skill to autonomously test {target_url} using live Playwright MCP browser tools. "
@@ -92,7 +93,7 @@ def run_agent_for_endpoint(route: str, slug: str, cli_path: str, cli_type: str) 
         f"If this route requires authentication, log in first using TEST_USER_EMAIL and TEST_USER_PASSWORD from .env. "
         f"Execute positive, negative, and boundary test cases on the page via Playwright MCP. "
         f"1. Save a standalone, deterministic TypeScript Playwright test file to `{spec_rel_path}` "
-        f"and run `npm --prefix TypeScript exec playwright test test/{slug}.spec.ts --headed` to verify it passes visibly. "
+        f"and run `npm --prefix \"QA automation/TypeScript\" exec playwright test test/{slug}.spec.ts --headed` to verify it passes visibly. "
         f"2. Write a comprehensive, detailed audit report to `{report_rel_path}` containing: "
         f"every executed test case (steps, inputs, expected vs actual outcome), HTTP status codes, "
         f"console/network errors, and severity-ranked bugs with reproduction steps."
