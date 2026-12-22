@@ -12,6 +12,8 @@ app_name = 'core'
 urlpatterns = [
     # Authentication
     path('login/', views.LoginView.as_view(), name='login'),
+    path('register/', views.RegisterView.as_view(), name='register'),
+    path('access-status/', views.AccessStatusView.as_view(), name='access_status'),
     path('logout/', views.LogoutView.as_view(), name='logout'),
 
     # Dashboard
@@ -31,4 +33,6 @@ urlpatterns = [
     path('users/<int:pk>/', views.UserDetailView.as_view(), name='user_detail'),
     path('users/<int:pk>/edit/', views.UserUpdateView.as_view(), name='user_update'),
     path('users/<int:pk>/toggle/', views.UserToggleActiveView.as_view(), name='user_toggle_active'),
+    path('users/<int:pk>/approve/', views.UserApproveView.as_view(), name='user_approve'),
+    path('users/<int:pk>/reject/', views.UserRejectView.as_view(), name='user_reject'),
 ]

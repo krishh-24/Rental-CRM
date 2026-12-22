@@ -9,7 +9,13 @@ from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import include, path
 
-from apps.core.views import LoginView, LogoutView, dashboard, protected_media_serve
+from apps.core.views import (
+    LoginView,
+    LogoutView,
+    RegisterView,
+    dashboard,
+    protected_media_serve,
+)
 
 urlpatterns = [
     path('admin/', admin.site.urls),
@@ -17,8 +23,9 @@ urlpatterns = [
     path('accounts/', include('apps.core.urls')),
     path('rentals/', include('apps.rentals.urls')),
     path('finance/', include('apps.finance.urls')),
-    # Direct login/logout for LOGIN_URL/LOGOUT_REDIRECT_URL settings
+    # Direct auth URLs
     path('login/', LoginView.as_view(), name='login'),
+    path('register/', RegisterView.as_view(), name='register'),
     path('logout/', LogoutView.as_view(), name='logout'),
     # Secure protected media serving (requires authentication)
     path('media/<path:path>', protected_media_serve, name='protected_media'),

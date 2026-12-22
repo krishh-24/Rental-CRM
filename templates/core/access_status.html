@@ -1,0 +1,79 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Access Status - Rental CRM{% endblock %}
+
+{% block extra_css %}
+<style>
+    .status-page {
+        min-height: calc(100vh - 56px);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 2rem 1rem;
+        background: linear-gradient(135deg, var(--color-gray-50) 0%, var(--color-gray-100) 100%);
+    }
+    .status-card {
+        width: 100%;
+        max-width: 480px;
+        border: none;
+        border-radius: var(--radius-xl);
+        box-shadow: var(--shadow-lg);
+        text-align: center;
+    }
+    .status-icon {
+        width: 72px;
+        height: 72px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin: 0 auto 1.25rem;
+        font-size: 2rem;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="status-page">
+    <div class="card status-card p-4 p-sm-5">
+        {% if is_pending %}
+            <div class="status-icon bg-warning bg-opacity-10 text-warning">
+                <i class="bi bi-hourglass-split"></i>
+            </div>
+            <h3 class="fw-bold mb-2">Waiting for Owner Approval</h3>
+            <p class="text-muted mb-4">
+                Hi <strong>{{ user.get_full_name|default:user.username }}</strong>, your account
+                (<code>{{ user.email }}</code>) has been created and is waiting for the owner to approve your access.
+            </p>
+            <div class="alert alert-light border small text-start mb-4">
+                <i class="bi bi-info-circle me-1 text-primary"></i>
+                Once the owner clicks <strong>Approve</strong> on their Family Members page, you'll be able to access the dashboard immediately.
+            </div>
+        {% else %}
+            <div class="status-icon bg-danger bg-opacity-10 text-danger">
+                <i class="bi bi-x-octagon"></i>
+            </div>
+            <h3 class="fw-bold mb-2">Access Request Rejected</h3>
+            <p class="text-muted mb-4">
+                Hi <strong>{{ user.get_full_name|default:user.username }}</strong>, your access request for
+                <code>{{ user.email }}</code> was not approved by the owner.
+            </p>
+            <p class="small text-muted mb-4">
+                If you believe this was a mistake, please contact the owner directly.
+            </p>
+        {% endif %}
+
+        <div class="d-flex justify-content-center gap-2 flex-wrap">
+            {% if is_pending %}
+                <a href="{% url 'core:access_status' %}" class="btn btn-primary">
+                    <i class="bi bi-arrow-clockwise me-1"></i>Check Status
+                </a>
+            {% endif %}
+            <a href="{% url 'logout' %}" class="btn btn-outline-secondary">
+                <i class="bi bi-box-arrow-right me-1"></i>Logout
+            </a>
+        </div>
+    </div>
+</div>
+{% endblock %}

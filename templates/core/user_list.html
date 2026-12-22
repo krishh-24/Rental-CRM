@@ -49,16 +49,82 @@
             <div class="stat-card">
                 <div class="d-flex align-items-center">
                     <div class="stat-icon bg-warning-light text-warning me-3">
+                        <i class="bi bi-hourglass-split"></i>
+                    </div>
+                    <div>
+                        <div class="stat-value">{{ pending_requests_count }}</div>
+                        <div class="stat-label">Pending Approval</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="stat-card">
+                <div class="d-flex align-items-center">
+                    <div class="stat-icon bg-secondary bg-opacity-10 text-secondary me-3">
                         <i class="bi bi-x-circle"></i>
                     </div>
                     <div>
                         <div class="stat-value">{{ total_family_members|add:"-"|add:active_family_members }}</div>
-                        <div class="stat-label">Inactive</div>
+                        <div class="stat-label">Inactive / Unapproved</div>
                     </div>
                 </div>
             </div>
         </div>
     </div>
+
+    <!-- Pending Access Requests -->
+    {% if pending_requests %}
+    <div class="card border-warning mb-4 shadow-sm">
+        <div class="card-header bg-warning bg-opacity-10 d-flex justify-content-between align-items-center">
+            <h5 class="mb-0 text-dark">
+                <i class="bi bi-hourglass-split text-warning me-2"></i>Pending Access Requests ({{ pending_requests_count }})
+            </h5>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover mb-0 align-middle">
+                    <thead>
+                        <tr>
+                            <th>Applicant</th>
+                            <th>Email</th>
+                            <th>Phone</th>
+                            <th>Requested</th>
+                            <th class="text-end">Decision</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for req in pending_requests %}
+                        <tr>
+                            <td>
+                                <div class="fw-medium">{{ req.get_full_name|default:req.username }}</div>
+                                <small class="text-muted">@{{ req.username }}</small>
+                            </td>
+                            <td>{{ req.email }}</td>
+                            <td>{{ req.phone|default:"—" }}</td>
+                            <td>{{ req.date_joined|date:"M d, Y H:i" }}</td>
+                            <td class="text-end">
+                                <form method="post" action="{% url 'core:user_approve' req.pk %}" class="d-inline">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-sm btn-success me-1">
+                                        <i class="bi bi-check-lg me-1"></i>Approve
+                                    </button>
+                                </form>
+                                <form method="post" action="{% url 'core:user_reject' req.pk %}" class="d-inline" onsubmit="return confirm('Reject access request for {{ req.get_full_name|default:req.username }}?');">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-sm btn-outline-danger">
+                                        <i class="bi bi-x-lg me-1"></i>Reject
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    {% endif %}
 
     <!-- Users Table -->
     <div class="card">
@@ -74,6 +140,7 @@
                                 <th>Name</th>
                                 <th>Email</th>
                                 <th>Phone</th>
+                                <th>Approval</th>
                                 <th>Status</th>
                                 <th>Joined</th>
                                 <th class="text-end">Actions</th>
@@ -96,6 +163,15 @@
                                 <td>{{ member.email }}</td>
                                 <td>{{ member.phone|default:"—" }}</td>
                                 <td>
+                                    {% if member.approval_status == 'approved' %}
+                                        <span class="badge bg-success">Approved</span>
+                                    {% elif member.approval_status == 'pending' %}
+                                        <span class="badge bg-warning text-dark">Pending</span>
+                                    {% else %}
+                                        <span class="badge bg-danger">Rejected</span>
+                                    {% endif %}
+                                </td>
+                                <td>
                                     {% if member.is_active %}
                                         <span class="badge badge-bg-success">
                                             <i class="bi bi-check me-1"></i>Active
@@ -109,6 +185,22 @@
                                 <td>{{ member.date_joined|date:"M d, Y" }}</td>
                                 <td class="text-end">
                                     <div class="btn-group btn-group-sm">
+                                        {% if member.approval_status != 'approved' %}
+                                        <form method="post" action="{% url 'core:user_approve' member.pk %}" class="d-inline">
+                                            {% csrf_token %}
+                                            <button type="submit" class="btn btn-outline-success" title="Approve Access">
+                                                <i class="bi bi-check-lg"></i>
+                                            </button>
+                                        </form>
+                                        {% endif %}
+                                        {% if member.approval_status == 'pending' %}
+                                        <form method="post" action="{% url 'core:user_reject' member.pk %}" class="d-inline">
+                                            {% csrf_token %}
+                                            <button type="submit" class="btn btn-outline-danger" title="Reject Access">
+                                                <i class="bi bi-x-lg"></i>
+                                            </button>
+                                        </form>
+                                        {% endif %}
                                         <a href="{% url 'core:user_detail' member.pk %}" class="btn btn-outline-secondary" title="View">
                                             <i class="bi bi-eye"></i>
                                         </a>

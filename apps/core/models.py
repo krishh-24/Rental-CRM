@@ -7,6 +7,7 @@ Custom User model with role-based access control:
 """
 from django.contrib.auth.models import AbstractUser, BaseUserManager
 from django.db import models
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 
@@ -14,6 +15,13 @@ class Role(models.TextChoices):
     """User roles for the rental management system."""
     OWNER = 'owner', _('Owner')
     FAMILY_MEMBER = 'family_member', _('Family Member')
+
+
+class ApprovalStatus(models.TextChoices):
+    """Access approval lifecycle for family member accounts."""
+    PENDING = 'pending', _('Pending Approval')
+    APPROVED = 'approved', _('Approved')
+    REJECTED = 'rejected', _('Rejected')
 
 
 class UserManager(BaseUserManager):
@@ -44,17 +52,19 @@ class UserManager(BaseUserManager):
         return self.create_user(username, email, password, **extra_fields)
 
     def create_owner(self, username, email, password, **extra_fields):
-        """Create an owner user."""
+        """Create an owner user (always approved)."""
         extra_fields.setdefault('role', Role.OWNER)
         extra_fields.setdefault('is_staff', True)
         extra_fields.setdefault('is_superuser', True)
+        extra_fields.setdefault('approval_status', ApprovalStatus.APPROVED)
         return self.create_user(username, email, password, **extra_fields)
 
     def create_family_member(self, username, email, password, **extra_fields):
-        """Create a family member user."""
+        """Create a family member user (approved by default when created via helper/owner)."""
         extra_fields.setdefault('role', Role.FAMILY_MEMBER)
         extra_fields.setdefault('is_staff', False)
         extra_fields.setdefault('is_superuser', False)
+        extra_fields.setdefault('approval_status', ApprovalStatus.APPROVED)
         return self.create_user(username, email, password, **extra_fields)
 
 
@@ -102,6 +112,30 @@ class User(AbstractUser):
         help_text=_('The user who created this account (for family members).'),
     )
 
+    approval_status = models.CharField(
+        _('approval status'),
+        max_length=20,
+        choices=ApprovalStatus.choices,
+        default=ApprovalStatus.PENDING,
+        db_index=True,
+        help_text=_('Controls whether a family member is approved by the owner to access the CRM.'),
+    )
+
+    approved_by = models.ForeignKey(
+        'self',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='approved_users',
+        verbose_name=_('approved/reviewed by'),
+    )
+
+    approved_at = models.DateTimeField(
+        _('approved/reviewed at'),
+        null=True,
+        blank=True,
+    )
+
     created_at = models.DateTimeField(_('created at'), auto_now_add=True)
     updated_at = models.DateTimeField(_('updated at'), auto_now=True)
 
@@ -130,6 +164,9 @@ class User(AbstractUser):
             existing_owner = User.objects.filter(role=Role.OWNER).first()
             if existing_owner:
                 raise ValueError(_('An owner account already exists. Only one owner is allowed.'))
+        # Owners are always approved
+        if self.role == Role.OWNER:
+            self.approval_status = ApprovalStatus.APPROVED
         super().save(*args, **kwargs)
 
     @property
@@ -141,6 +178,26 @@ class User(AbstractUser):
     def is_family_member(self):
         """Check if user is a family member."""
         return self.role == Role.FAMILY_MEMBER
+
+    @property
+    def is_approved(self):
+        """Check if user is approved to access the CRM dashboard and business records."""
+        return self.is_owner or self.approval_status == ApprovalStatus.APPROVED
+
+    def approve(self, by_user):
+        """Approve this family member's access request."""
+        self.approval_status = ApprovalStatus.APPROVED
+        self.is_active = True
+        self.approved_by = by_user
+        self.approved_at = timezone.now()
+        self.save(update_fields=['approval_status', 'is_active', 'approved_by', 'approved_at', 'updated_at'])
+
+    def reject(self, by_user):
+        """Reject this family member's access request."""
+        self.approval_status = ApprovalStatus.REJECTED
+        self.approved_by = by_user
+        self.approved_at = timezone.now()
+        self.save(update_fields=['approval_status', 'approved_by', 'approved_at', 'updated_at'])
 
     def can_create_users(self):
         """Check if user can create family member accounts."""

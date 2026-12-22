@@ -21,13 +21,14 @@ from django.views.generic import (
 
 from .forms import (
     AuthenticationForm,
+    FamilyMemberRegistrationForm,
     OwnerCreationForm,
     PasswordChangeForm,
     UserAdminChangeForm,
     UserChangeForm,
     UserCreationForm,
 )
-from .models import Role, User
+from .models import ApprovalStatus, Role, User
 
 # ========================================
 # Authentication Views
@@ -43,6 +44,8 @@ class LoginView(View):
 
     def get(self, request):
         if request.user.is_authenticated:
+            if not request.user.is_approved:
+                return redirect('core:access_status')
             return redirect('dashboard')
         # If no owner exists yet, guide directly to initial setup
         if not User.objects.filter(role=Role.OWNER).exists():
@@ -58,12 +61,59 @@ class LoginView(View):
         if form.is_valid():
             user = form.get_user()
             login(request, user)
+            if not user.is_approved:
+                return redirect('core:access_status')
             messages.success(request, _('Welcome back, {name}!').format(
                 name=user.get_full_name() or user.username
             ))
             next_url = request.GET.get('next') or 'dashboard'
             return redirect(next_url)
         return render(request, self.template_name, {'form': form})
+
+
+class RegisterView(View):
+    """Public self-registration view for family members requesting access."""
+
+    template_name = 'core/register.html'
+    form_class = FamilyMemberRegistrationForm
+
+    def get(self, request):
+        if request.user.is_authenticated:
+            return redirect('dashboard' if request.user.is_approved else 'core:access_status')
+        if not User.objects.filter(role=Role.OWNER).exists():
+            return redirect('core:owner_setup')
+        return render(request, self.template_name, {'form': self.form_class()})
+
+    def post(self, request):
+        if request.user.is_authenticated:
+            return redirect('dashboard' if request.user.is_approved else 'core:access_status')
+        if not User.objects.filter(role=Role.OWNER).exists():
+            return redirect('core:owner_setup')
+        form = self.form_class(request.POST)
+        if form.is_valid():
+            user = form.save()
+            login(request, user, backend='apps.core.backends.EmailOrUsernameModelBackend')
+            messages.info(
+                request,
+                _('Your access request has been submitted. Please wait for the owner to approve your account.')
+            )
+            return redirect('core:access_status')
+        return render(request, self.template_name, {'form': form})
+
+
+class AccessStatusView(LoginRequiredMixin, View):
+    """Status page displayed to authenticated users waiting for approval or rejected."""
+
+    template_name = 'core/access_status.html'
+
+    def get(self, request):
+        if request.user.is_approved:
+            return redirect('dashboard')
+        return render(request, self.template_name, {
+            'user': request.user,
+            'is_pending': request.user.approval_status == ApprovalStatus.PENDING,
+            'is_rejected': request.user.approval_status == ApprovalStatus.REJECTED,
+        })
 
 
 class LogoutView(View):
@@ -109,6 +159,13 @@ def dashboard(request):
         'total_vacant_shops': analytics['total_vacant_shops'],
         'total_shops': analytics['total_shops'],
         'occupancy_rate': analytics['occupancy_rate'],
+        'pending_access_requests': (
+            User.objects.filter(
+                role=Role.FAMILY_MEMBER,
+                approval_status=ApprovalStatus.PENDING,
+            ).count()
+            if request.user.is_owner else 0
+        ),
     }
     return render(request, 'core/dashboard.html', context)
 
@@ -162,16 +219,23 @@ class UserListView(OwnerRequiredMixin, ListView):
     paginate_by = 20
 
     def get_queryset(self):
-        # Show only family members created by this owner
+        # Show all family members (both owner-created and self-registered)
         return User.objects.filter(
-            created_by=self.request.user,
             role=Role.FAMILY_MEMBER
-        ).select_related('created_by').order_by('-date_joined')
+        ).select_related('created_by', 'approved_by').order_by('-date_joined')
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context['total_family_members'] = self.get_queryset().count()
-        context['active_family_members'] = self.get_queryset().filter(is_active=True).count()
+        all_members = self.get_queryset()
+        context['total_family_members'] = all_members.count()
+        context['active_family_members'] = all_members.filter(
+            is_active=True,
+            approval_status=ApprovalStatus.APPROVED,
+        ).count()
+        context['pending_requests'] = all_members.filter(
+            approval_status=ApprovalStatus.PENDING
+        )
+        context['pending_requests_count'] = context['pending_requests'].count()
         return context
 
 
@@ -214,9 +278,8 @@ class UserDetailView(OwnerRequiredMixin, DetailView):
 
     def get_queryset(self):
         return User.objects.filter(
-            created_by=self.request.user,
             role=Role.FAMILY_MEMBER
-        ).select_related('created_by')
+        ).select_related('created_by', 'approved_by')
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -234,7 +297,6 @@ class UserUpdateView(OwnerRequiredMixin, UpdateView):
 
     def get_queryset(self):
         return User.objects.filter(
-            created_by=self.request.user,
             role=Role.FAMILY_MEMBER
         )
 
@@ -262,11 +324,9 @@ class UserToggleActiveView(OwnerRequiredMixin, View):
         family_member = get_object_or_404(
             User,
             pk=pk,
-            created_by=request.user,
             role=Role.FAMILY_MEMBER
         )
 
-        # Prevent deactivating the last owner (but owner can't be in this queryset)
         family_member.is_active = not family_member.is_active
         family_member.save(update_fields=['is_active'])
 
@@ -276,6 +336,36 @@ class UserToggleActiveView(OwnerRequiredMixin, View):
             _('Family member "{name}" has been {status}.').format(
                 name=family_member.get_full_name(),
                 status=status
+            )
+        )
+        return redirect('core:user_list')
+
+
+class UserApproveView(OwnerRequiredMixin, View):
+    """Approve a pending or rejected family member access request (owner only)."""
+
+    def post(self, request, pk):
+        family_member = get_object_or_404(User, pk=pk, role=Role.FAMILY_MEMBER)
+        family_member.approve(by_user=request.user)
+        messages.success(
+            request,
+            _('Access approved for "{name}". They can now access the CRM dashboard.').format(
+                name=family_member.get_full_name() or family_member.username
+            )
+        )
+        return redirect('core:user_list')
+
+
+class UserRejectView(OwnerRequiredMixin, View):
+    """Reject a family member access request (owner only)."""
+
+    def post(self, request, pk):
+        family_member = get_object_or_404(User, pk=pk, role=Role.FAMILY_MEMBER)
+        family_member.reject(by_user=request.user)
+        messages.warning(
+            request,
+            _('Access rejected for "{name}".').format(
+                name=family_member.get_full_name() or family_member.username
             )
         )
         return redirect('core:user_list')

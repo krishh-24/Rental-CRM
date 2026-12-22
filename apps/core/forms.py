@@ -17,9 +17,10 @@ from django.contrib.auth.forms import (
 from django.contrib.auth.forms import (
     UserCreationForm as BaseUserCreationForm,
 )
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
-from .models import Role, User
+from .models import ApprovalStatus, Role, User
 
 
 class BootstrapFormMixin:
@@ -161,6 +162,9 @@ class UserCreationForm(BootstrapFormMixin, forms.ModelForm):
         user = super().save(commit=False)
         user.role = Role.FAMILY_MEMBER
         user.created_by = self.request_user
+        user.approval_status = ApprovalStatus.APPROVED
+        user.approved_by = self.request_user
+        user.approved_at = timezone.now()
         user.is_staff = False
         user.is_superuser = False
         # Generate a random password
@@ -169,6 +173,62 @@ class UserCreationForm(BootstrapFormMixin, forms.ModelForm):
         alphabet = string.ascii_letters + string.digits
         password = ''.join(secrets.choice(alphabet) for _ in range(12))
         user.set_password(password)
+        if commit:
+            user.save()
+        return user
+
+
+class FamilyMemberRegistrationForm(BootstrapFormMixin, BaseUserCreationForm):
+    """Public self-registration form for family members requesting access."""
+
+    email = forms.EmailField(
+        label=_('Email'),
+        required=True,
+        widget=forms.EmailInput(attrs={'autocomplete': 'email'}),
+    )
+
+    first_name = forms.CharField(
+        label=_('First Name'),
+        max_length=150,
+        required=True,
+    )
+
+    last_name = forms.CharField(
+        label=_('Last Name'),
+        max_length=150,
+        required=True,
+    )
+
+    phone = forms.CharField(
+        label=_('Phone Number'),
+        max_length=20,
+        required=False,
+        widget=forms.TextInput(attrs={'placeholder': _('Optional')}),
+    )
+
+    class Meta:
+        model = User
+        fields = ('username', 'email', 'first_name', 'last_name', 'phone')
+
+    def clean_email(self):
+        email = self.cleaned_data['email'].lower()
+        if User.objects.filter(email=email).exists():
+            raise forms.ValidationError(_('An account with this email already exists.'))
+        return email
+
+    def clean_username(self):
+        username = self.cleaned_data['username'].lower()
+        if User.objects.filter(username__iexact=username).exists():
+            raise forms.ValidationError(_('An account with this username already exists.'))
+        return username
+
+    def save(self, commit=True):
+        user = super().save(commit=False)
+        user.role = Role.FAMILY_MEMBER
+        user.approval_status = ApprovalStatus.PENDING
+        user.is_staff = False
+        user.is_superuser = False
+        user.is_active = True
         if commit:
             user.save()
         return user
