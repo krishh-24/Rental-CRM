@@ -86,15 +86,10 @@ WSGI_APPLICATION = 'config.wsgi.application'
 # https://docs.djangoproject.com/en/5.0/ref/settings/#databases
 DATABASES = {
     'default': {
-        'ENGINE': 'django.db.backends.postgresql',
-        'NAME': os.getenv('POSTGRES_DB', 'rental_crm'),
-        'USER': os.getenv('POSTGRES_USER', 'rental_user'),
-        'PASSWORD': os.getenv('POSTGRES_PASSWORD', 'rental_password'),
-        'HOST': os.getenv('POSTGRES_HOST', 'localhost'),
-        'PORT': os.getenv('POSTGRES_PORT', '5432'),
-        'CONN_MAX_AGE': 60,
+        'ENGINE': 'django.db.backends.sqlite3',
+        'NAME': BASE_DIR / os.getenv('SQLITE_DB_NAME', 'db.sqlite3'),
         'OPTIONS': {
-            'connect_timeout': 10,
+            'timeout': 20,
         },
     }
 }

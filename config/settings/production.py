@@ -20,18 +20,7 @@ SESSION_COOKIE_SECURE = True
 CSRF_COOKIE_SECURE = True
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 
-# Database - Use PostgreSQL from environment
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.postgresql',
-        'NAME': os.getenv('POSTGRES_DB', 'rental_crm'),
-        'USER': os.getenv('POSTGRES_USER', 'rental_user'),
-        'PASSWORD': os.getenv('POSTGRES_PASSWORD', 'rental_password'),
-        'HOST': os.getenv('POSTGRES_HOST', 'localhost'),
-        'PORT': os.getenv('POSTGRES_PORT', '5432'),
-        'CONN_MAX_AGE': 60,
-    }
-}
+# Database - Inherits SQLite configuration from base.py
 
 # Email backend for production (configure as needed)
 EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'

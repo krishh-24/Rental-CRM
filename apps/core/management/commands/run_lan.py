@@ -56,7 +56,7 @@ class Command(BaseCommand):
  [!] Security Status:     DEBUG = False (Active & Enforced)
  [!] Host Computer IP:    {host_ip}
  [!] Listening Address:   0.0.0.0:{port} (Local Network Interfaces)
- [!] Database Engine:     PostgreSQL (Docker: isolated to localhost:5432)
+ [!] Database Engine:     SQLite (db.sqlite3, local file on host)
 
  >>> FAMILY ACCESS URL:   http://{host_ip}:{port}/
  >>> HOST ACCESS URL:     http://127.0.0.1:{port}/

@@ -2,7 +2,7 @@
 Management command to perform comprehensive database integrity and financial formula checks.
 
 Verifies:
-1. PostgreSQL database connectivity.
+1. SQLite database connectivity.
 2. Unapplied migrations status.
 3. Relational integrity (orphaned records in leases, charges, payments, ledger).
 4. Financial balance formula invariant:
@@ -36,9 +36,13 @@ class Command(BaseCommand):
         # 1. Database Connectivity & Engine
         try:
             with connection.cursor() as cursor:
-                cursor.execute("SELECT version();")
-                pg_version = cursor.fetchone()[0]
-            self.stdout.write(self.style.SUCCESS(f"[PASS] Database Connected: {pg_version.split(',')[0]}"))
+                if connection.vendor == 'sqlite':
+                    cursor.execute("SELECT sqlite_version();")
+                    db_version = f"SQLite {cursor.fetchone()[0]}"
+                else:
+                    cursor.execute("SELECT version();")
+                    db_version = cursor.fetchone()[0].split(',')[0]
+            self.stdout.write(self.style.SUCCESS(f"[PASS] Database Connected: {db_version}"))
         except Exception as e:
             msg = f"Database connection failed: {e}"
             self.stderr.write(self.style.ERROR(f"[FAIL] {msg}"))

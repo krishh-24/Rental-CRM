@@ -9,7 +9,7 @@ Key Security Invariants:
 3. CSRF_TRUSTED_ORIGINS automatically configured for local IP port 8000 so family can submit forms.
 4. Secure session cookies (HttpOnly, SameSite=Lax, Session expire on browser close).
 5. WhiteNoise serves static assets efficiently without requiring external web servers.
-6. PostgreSQL stays isolated on localhost:5432 and is never exposed directly to family devices.
+6. SQLite database file (db.sqlite3) stays local on the host machine and is never exposed directly to family devices.
 """
 import os
 import socket

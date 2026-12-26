@@ -14,15 +14,7 @@ ALLOWED_HOSTS = ['localhost', '127.0.0.1', '0.0.0.0', 'testserver']
 X_FRAME_OPTIONS = 'SAMEORIGIN'
 SECURE_CROSS_ORIGIN_OPENER_POLICY = None
 
-# Database - Use PostgreSQL from Docker container (configured in base.py)
-# Fallback to SQLite only if explicitly requested via USE_SQLITE=True
-if os.getenv('USE_SQLITE', 'False').lower() in ('true', '1', 'yes'):
-    DATABASES = {
-        'default': {
-            'ENGINE': 'django.db.backends.sqlite3',
-            'NAME': BASE_DIR / 'db.sqlite3',
-        }
-    }
+# Database - Inherits SQLite configuration from base.py
 
 # Email backend for development (console)
 EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
